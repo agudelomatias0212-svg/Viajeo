@@ -148,7 +148,8 @@ class Bloque1Test {
 
         viajeRepo.saveAndFlush(viaje); // cascada: servicio -> trayecto -> segmentos
 
-        Integer segmentos = jdbc.queryForObject("SELECT COUNT(*) FROM segmentos_vuelo", Integer.class);
+        Integer segmentos = jdbc.queryForObject(
+                "SELECT COUNT(*) FROM segmentos_vuelo WHERE trayecto_id = ?", Integer.class, ida.getId());
         Integer pasajerosDelViaje = jdbc.queryForObject(
                 "SELECT COUNT(*) FROM viaje_pasajero WHERE viaje_id = ?", Integer.class, viaje.getId());
         assertThat(segmentos).isEqualTo(2);

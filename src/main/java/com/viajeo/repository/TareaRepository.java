@@ -22,6 +22,8 @@ public interface TareaRepository extends JpaRepository<Tarea, Long> {
     /** Pendientes que vencen antes de un instante (vencidas o próximas). */
     List<Tarea> findByEstadoAndVenceEnBeforeOrderByVenceEnAsc(EstadoTarea estado, Instant limite);
 
+    List<Tarea> findByResponsableIdAndEstadoAndVenceEnBeforeOrderByVenceEnAsc(Long responsableId, EstadoTarea estado, Instant limite);
+
     List<Tarea> findByViajeIdAndEstado(Long viajeId, EstadoTarea estado);
 
     List<Tarea> findByViajeIdAndOrigenAndEstado(Long viajeId, OrigenTarea origen, EstadoTarea estado);

@@ -15,6 +15,8 @@ public interface ClienteRepository extends JpaRepository<Cliente, Long> {
 
     boolean existsByTelefono(String telefono);
 
+    List<Cliente> findAllByOrderByNombresAscApellidosAsc();
+
     /** Búsqueda por nombre, apellido o teléfono (RF6). */
     @Query("""
             SELECT c FROM Cliente c

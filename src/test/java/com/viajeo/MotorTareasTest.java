@@ -23,17 +23,21 @@ import com.viajeo.models.Tarea;
 import com.viajeo.models.Trayecto;
 import com.viajeo.models.Usuario;
 import com.viajeo.models.Viaje;
+import com.viajeo.models.ViajePasajero;
 import com.viajeo.service.AbonoService;
 import com.viajeo.service.CalculoViajeService;
-import com.viajeo.service.CatalogoService;
+import com.viajeo.service.AerolineaService;
 import com.viajeo.service.ClienteService;
 import com.viajeo.service.DatosInicialesService;
 import com.viajeo.service.MotorTareasService;
 import com.viajeo.service.PasajeroService;
+import com.viajeo.service.SegmentoVueloService;
 import com.viajeo.service.ServicioService;
 import com.viajeo.service.TareaService;
+import com.viajeo.service.TrayectoService;
 import com.viajeo.service.UsuarioService;
 import com.viajeo.service.Utilidades;
+import com.viajeo.service.ViajePasajeroService;
 import com.viajeo.service.ViajeService;
 
 // Pruebas de las dos funcionalidades: gestión de viajes y tareas automáticas.
@@ -46,7 +50,10 @@ class MotorTareasTest {
     @Autowired UsuarioService usuarioService;
     @Autowired ClienteService clienteService;
     @Autowired PasajeroService pasajeroService;
-    @Autowired CatalogoService catalogoService;
+    @Autowired AerolineaService aerolineaService;
+    @Autowired ViajePasajeroService viajePasajeroService;
+    @Autowired TrayectoService trayectoService;
+    @Autowired SegmentoVueloService segmentoVueloService;
     @Autowired ViajeService viajeService;
     @Autowired ServicioService servicioService;
     @Autowired AbonoService abonoService;
@@ -104,7 +111,7 @@ class MotorTareasTest {
         nuevo.setCargoAsesoria(300000.0);
         nuevo.setFechaLimitePago(salida.minusDays(20));
         viaje = viajeService.create(nuevo);
-        viajeService.addPasajero(viaje.getId(), pasajero.getId());
+        agregarPasajero(viaje.getId(), pasajero.getId());
 
         Servicio vuelo = servicio("VUELO", "Tiquetes Bogotá - Cancún", 2400000.0, 2000000.0, null, null);
         ida = trayecto(vuelo, "IDA");
@@ -127,13 +134,15 @@ class MotorTareasTest {
         servicio.setCostoCotizado(costo);
         servicio.setFechaInicio(inicio);
         servicio.setFechaFin(fin);
-        return servicioService.create(viaje.getId(), servicio);
+        servicio.setIdViaje(viaje.getId());
+        return servicioService.create(servicio);
     }
 
     private Trayecto trayecto(Servicio vuelo, String tipo) {
         Trayecto trayecto = new Trayecto();
         trayecto.setTipo(tipo);
-        return servicioService.createTrayecto(vuelo.getId(), trayecto);
+        trayecto.setIdServicio(vuelo.getId());
+        return trayectoService.create(trayecto);
     }
 
     private SegmentoVuelo segmento(Trayecto trayecto, Integer idAerolinea, String numero, String origen, String destino,
@@ -145,16 +154,29 @@ class MotorTareasTest {
         segmento.setDestino(destino);
         segmento.setSalida(sale);
         segmento.setLlegada(llega);
-        return servicioService.createSegmento(trayecto.getId(), segmento);
+        segmento.setIdTrayecto(trayecto.getId());
+        return segmentoVueloService.create(segmento);
     }
 
     private Integer aerolinea(String nombre) {
-        for (Aerolinea aerolinea : catalogoService.getAerolineas()) {
+        for (Aerolinea aerolinea : aerolineaService.getAll()) {
             if (aerolinea.getNombre().equals(nombre)) {
                 return aerolinea.getId();
             }
         }
         throw new IllegalStateException("No está la aerolínea " + nombre);
+    }
+
+    private void agregarPasajero(Integer idViaje, Integer idPasajero) {
+        ViajePasajero viajePasajero = new ViajePasajero();
+        viajePasajero.setIdViaje(idViaje);
+        viajePasajero.setIdPasajero(idPasajero);
+        viajePasajeroService.create(viajePasajero);
+    }
+
+    private Abono conViaje(Abono abono) {
+        abono.setIdViaje(viaje.getId());
+        return abono;
     }
 
     private List<Tarea> tareas() {
@@ -213,7 +235,7 @@ class MotorTareasTest {
 
         vueloRegreso.setSalida(salida.plusDays(8).atTime(15, 0));
         vueloRegreso.setLlegada(salida.plusDays(8).atTime(18, 0));
-        servicioService.updateSegmento(vueloRegreso.getId(), vueloRegreso);
+        segmentoVueloService.update(vueloRegreso.getId(), vueloRegreso);
 
         assertThat(tareas()).hasSize(8);
         assertThat(tarea("CHECKIN:TRAYECTO:" + regreso.getId()).getVenceEn()).isEqualTo(salida.plusDays(6).atTime(15, 0));
@@ -262,7 +284,7 @@ class MotorTareasTest {
         abono.setIdUsuario(asesor.getId());
         abono.setValor(4800000.0);
         abono.setMedioPago("TRANSFERENCIA");
-        abono = abonoService.create(viaje.getId(), abono);
+        abono = abonoService.create(conViaje(abono));
 
         Tarea cobro = tarea("COBRAR_SALDO:VIAJE:" + viaje.getId());
         assertThat(cobro.getEstado()).isEqualTo("COMPLETADA");
@@ -273,7 +295,7 @@ class MotorTareasTest {
         extra.setIdUsuario(asesor.getId());
         extra.setValor(1000.0);
         extra.setMedioPago("EFECTIVO");
-        assertThatThrownBy(() -> abonoService.create(viaje.getId(), extra))
+        assertThatThrownBy(() -> abonoService.create(conViaje(extra)))
                 .isInstanceOf(IllegalArgumentException.class).hasMessageContaining("mayor que el saldo");
 
         abonoService.delete(abono.getId());
@@ -311,8 +333,8 @@ class MotorTareasTest {
         soloHotel.setCargoAsesoria(0.0);
         soloHotel.setFechaLimitePago(salida.minusDays(10));
         soloHotel = viajeService.create(soloHotel);
-        for (Pasajero pasajero : viajeService.getPasajeros(viaje.getId())) {
-            viajeService.addPasajero(soloHotel.getId(), pasajero.getId());
+        for (Pasajero pasajero : viajePasajeroService.getPasajeros(viaje.getId())) {
+            agregarPasajero(soloHotel.getId(), pasajero.getId());
         }
         viaje = soloHotel;
         Servicio hotelCartagena = servicio("HOTEL", "Hotel Caribe", 900000.0, 700000.0, salida.atTime(15, 0), null);
@@ -410,7 +432,7 @@ class MotorTareasTest {
         abono.setIdUsuario(asesor.getId());
         abono.setValor(1000000.0);
         abono.setMedioPago("NEQUI");
-        abonoService.create(viaje.getId(), abono);
+        abonoService.create(conViaje(abono));
 
         Map<String, Object> resumen = viajeService.resumen(viaje.getId());
 

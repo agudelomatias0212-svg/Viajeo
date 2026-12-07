@@ -35,14 +35,24 @@ public class AbonoService {
         this.motorTareasService = motorTareasService;
     }
 
+    public List<Abono> getAll() {
+        return abonoRepository.findAll();
+    }
+
     public List<Abono> getByViaje(Integer idViaje) {
         return abonoRepository.findByIdViaje(idViaje);
     }
 
-    public Abono create(Integer idViaje, Abono abono) {
-        Optional<Viaje> optionalViaje = viajeRepository.findById(idViaje);
+    public Optional<Abono> getById(Integer id) {
+        return abonoRepository.findById(id);
+    }
+
+    // El abono llega con el idViaje al que se le paga.
+    public Abono create(Abono abono) {
+        Utilidades.requerido(abono.getIdViaje(), "idViaje");
+        Optional<Viaje> optionalViaje = viajeRepository.findById(abono.getIdViaje());
         if (optionalViaje.isEmpty()) {
-            throw new IllegalArgumentException("No existe el viaje " + idViaje);
+            throw new IllegalArgumentException("No existe el viaje " + abono.getIdViaje());
         }
         Viaje viaje = optionalViaje.get();
         if (viaje.getEstado().equals("CANCELADO")) {
@@ -64,7 +74,6 @@ public class AbonoService {
             abono.setFecha(LocalDate.now());
         }
         abono.setId(null);
-        abono.setIdViaje(idViaje);
         abono.setFechaRegistro(Utilidades.ahora());
         Abono guardado = abonoRepository.create(abono);
         // Si con este abono el saldo queda en cero, la tarea de cobro se completa sola.

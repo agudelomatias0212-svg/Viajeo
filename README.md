@@ -13,6 +13,7 @@ Está escrito con el mismo estilo del ejemplo del instructor (`spring-encriptaci
 | Backend con base de datos y JPA | `models/` (15 entidades = 15 tablas) y `repository/` (con `EntityManager`) |
 | Swagger | http://localhost:8080/swagger-ui.html |
 | Carpetas de capas organizadas | `models`, `repository`, `service`, `controller` |
+| Cada modelo con sus capas | Los 15 modelos tienen su propio `Repository`, `Service` y `Controller` |
 | Registro y login con contraseña encriptada | `UsuarioController` y `UsuarioService` (BCrypt con `PasswordEncoder`) |
 | Mínimo 2 funcionalidades | (1) Gestión de viajes · (2) Tareas automáticas |
 
@@ -22,10 +23,10 @@ Está escrito con el mismo estilo del ejemplo del instructor (`spring-encriptaci
 src/main/java/com/viajeo/
 ├── ViajeoApplication.java   Clase principal: carga el .env y arranca
 ├── SecurityConfig.java      Bean del PasswordEncoder (BCrypt)
-├── models/                  Entidades: una clase por tabla, con getters y setters
-├── repository/              Consultas a la base de datos con EntityManager
-├── service/                 Lógica de negocio: validaciones, cálculos y reglas
-└── controller/              Endpoints REST: reciben, llaman al service y responden
+├── models/                  15 entidades: una clase por tabla, con getters y setters
+├── repository/              15 repositorios: consultas con EntityManager
+├── service/                 15 services (uno por modelo) + 5 de lógica
+└── controller/              15 controllers (uno por modelo)
 ```
 
 Cómo se hizo cada cosa (igual que en el ejemplo del instructor):
@@ -39,6 +40,13 @@ Cómo se hizo cada cosa (igual que en el ejemplo del instructor):
   `404`; si un dato está mal responden `400` con el mensaje en texto.
 - **Login:** `LoginRequest` y `LoginResponse` son clases internas de `UsuarioController`.
   No hay token: el login responde id, email y rol.
+
+Cada modelo tiene su `XxxRepository`, su `XxxService` y su `XxxController`
+(por ejemplo `Abono` → `AbonoRepository` → `AbonoService` → `AbonoController` en `/api/abonos`).
+Lo que pertenece a otra cosa lleva el id en el cuerpo: un abono lleva `idViaje`, un trayecto `idServicio`.
+
+Además hay cinco clases en `service` que no son de ninguna tabla, porque son lógica y no datos:
+`MotorTareasService`, `CalculoViajeService`, `ReglasViajeService`, `DatosInicialesService` y `Utilidades`.
 
 Clases para explicar en la sustentación:
 
@@ -73,15 +81,15 @@ Al arrancar se crean las tablas (`ddl-auto=update`) y, si están vacías, se lle
 2. `POST /api/usuarios/login` → responde `id`, `email` y `rol`. Con otra contraseña responde 401.
 3. `POST /api/clientes` y `POST /api/pasajeros`.
 4. `POST /api/viajes` con `idCliente` e `idAsesor` → queda **COTIZADO**.
-5. `POST /api/viajes/{id}/pasajeros/{idPasajero}`.
+5. `POST /api/viaje-pasajeros` con `idViaje` e `idPasajero`.
 6. `POST /api/viajes/{id}/confirmar` → responde 400 con la lista de lo que le falta.
-7. `POST /api/viajes/{id}/servicios` (VUELO, HOTEL, TRASLADO, SEGURO).
-   Para el vuelo: `POST /api/servicios/{id}/trayectos` (IDA, REGRESO) y
-   `POST /api/trayectos/{id}/segmentos` (un segmento por cada avión).
+7. `POST /api/servicios` con `idViaje` (VUELO, HOTEL, TRASLADO, SEGURO).
+   Para el vuelo: `POST /api/trayectos` con `idServicio` (IDA, REGRESO) y
+   `POST /api/segmentos` con `idTrayecto` (un segmento por cada avión).
 8. `POST /api/viajes/{id}/confirmar` → responde las **8 tareas** creadas automáticamente.
 9. `GET /api/viajes/{id}/resumen` → total, abonado, saldo y ganancia calculados.
-10. `POST /api/viajes/{id}/abonos` por todo el saldo → la tarea de cobro se completa sola
-    (`GET /api/viajes/{id}/tareas`).
+10. `POST /api/abonos` con `idViaje` por todo el saldo → la tarea de cobro se completa sola
+    (`GET /api/tareas/viaje/{idViaje}`).
 11. `GET /api/tareas/tablero` → tareas vencidas, de hoy, próximas y saldos por cobrar.
 
 El mismo recorrido está automatizado en `ApiTest`.

@@ -1,6 +1,5 @@
 package com.viajeo.service;
 
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -8,14 +7,10 @@ import java.util.Optional;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
-import com.viajeo.models.Pasajero;
 import com.viajeo.models.Tarea;
 import com.viajeo.models.Viaje;
-import com.viajeo.models.ViajePasajero;
 import com.viajeo.repository.ClienteRepository;
-import com.viajeo.repository.PasajeroRepository;
 import com.viajeo.repository.UsuarioRepository;
-import com.viajeo.repository.ViajePasajeroRepository;
 import com.viajeo.repository.ViajeRepository;
 
 // Funcionalidad 1: gestión de viajes.
@@ -26,22 +21,17 @@ public class ViajeService {
     private final ViajeRepository viajeRepository;
     private final ClienteRepository clienteRepository;
     private final UsuarioRepository usuarioRepository;
-    private final PasajeroRepository pasajeroRepository;
-    private final ViajePasajeroRepository viajePasajeroRepository;
     private final CalculoViajeService calculoViajeService;
     private final ReglasViajeService reglasViajeService;
     private final MotorTareasService motorTareasService;
 
     @Autowired
     public ViajeService(ViajeRepository viajeRepository, ClienteRepository clienteRepository,
-            UsuarioRepository usuarioRepository, PasajeroRepository pasajeroRepository,
-            ViajePasajeroRepository viajePasajeroRepository, CalculoViajeService calculoViajeService,
+            UsuarioRepository usuarioRepository, CalculoViajeService calculoViajeService,
             ReglasViajeService reglasViajeService, MotorTareasService motorTareasService) {
         this.viajeRepository = viajeRepository;
         this.clienteRepository = clienteRepository;
         this.usuarioRepository = usuarioRepository;
-        this.pasajeroRepository = pasajeroRepository;
-        this.viajePasajeroRepository = viajePasajeroRepository;
         this.calculoViajeService = calculoViajeService;
         this.reglasViajeService = reglasViajeService;
         this.motorTareasService = motorTareasService;
@@ -102,54 +92,6 @@ public class ViajeService {
         motorTareasService.sincronizar(guardado, null);
         return Optional.of(guardado);
     }
-
-    // --- Pasajeros del viaje ---
-
-    public List<Pasajero> getPasajeros(Integer idViaje) {
-        List<Pasajero> pasajeros = new ArrayList<>();
-        for (ViajePasajero viajePasajero : viajePasajeroRepository.findByIdViaje(idViaje)) {
-            Optional<Pasajero> pasajero = pasajeroRepository.findById(viajePasajero.getIdPasajero());
-            if (pasajero.isPresent()) {
-                pasajeros.add(pasajero.get());
-            }
-        }
-        return pasajeros;
-    }
-
-    public List<Pasajero> addPasajero(Integer idViaje, Integer idPasajero) {
-        Viaje viaje = buscar(idViaje);
-        reglasViajeService.exigirNoCancelado(viaje);
-        if (pasajeroRepository.findById(idPasajero).isEmpty()) {
-            throw new IllegalArgumentException("No existe el pasajero " + idPasajero);
-        }
-        for (ViajePasajero viajePasajero : viajePasajeroRepository.findByIdViaje(idViaje)) {
-            if (viajePasajero.getIdPasajero().equals(idPasajero)) {
-                throw new IllegalArgumentException("El pasajero ya está en el viaje");
-            }
-        }
-        ViajePasajero nuevo = new ViajePasajero();
-        nuevo.setIdViaje(idViaje);
-        nuevo.setIdPasajero(idPasajero);
-        viajePasajeroRepository.create(nuevo);
-        return getPasajeros(idViaje);
-    }
-
-    public List<Pasajero> removePasajero(Integer idViaje, Integer idPasajero) {
-        Viaje viaje = buscar(idViaje);
-        reglasViajeService.exigirNoCancelado(viaje);
-        List<ViajePasajero> actuales = viajePasajeroRepository.findByIdViaje(idViaje);
-        if (viaje.getEstado().equals("CONFIRMADO") && actuales.size() == 1) {
-            throw new IllegalArgumentException("Un viaje confirmado no puede quedar sin pasajeros");
-        }
-        for (ViajePasajero viajePasajero : actuales) {
-            if (viajePasajero.getIdPasajero().equals(idPasajero)) {
-                viajePasajeroRepository.delete(viajePasajero.getId());
-            }
-        }
-        return getPasajeros(idViaje);
-    }
-
-    // --- Cambios de estado ---
 
     // Confirmar: revisa que no falte nada, cambia el estado y genera las tareas automáticas.
     public List<Tarea> confirmar(Integer idViaje) {

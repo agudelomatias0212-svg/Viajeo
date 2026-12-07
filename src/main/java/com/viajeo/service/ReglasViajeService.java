@@ -2,6 +2,7 @@ package com.viajeo.service;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
@@ -13,10 +14,12 @@ import com.viajeo.repository.SegmentoVueloRepository;
 import com.viajeo.repository.ServicioRepository;
 import com.viajeo.repository.TrayectoRepository;
 import com.viajeo.repository.ViajePasajeroRepository;
+import com.viajeo.repository.ViajeRepository;
 
-// Reglas de negocio del viaje: qué le falta para poder estar confirmado.
+// Reglas de negocio del viaje: qué le falta para poder estar confirmado y cuándo se puede modificar.
 @Service
 public class ReglasViajeService {
+    private final ViajeRepository viajeRepository;
     private final ViajePasajeroRepository viajePasajeroRepository;
     private final ServicioRepository servicioRepository;
     private final TrayectoRepository trayectoRepository;
@@ -24,9 +27,10 @@ public class ReglasViajeService {
     private final CalculoViajeService calculoViajeService;
 
     @Autowired
-    public ReglasViajeService(ViajePasajeroRepository viajePasajeroRepository, ServicioRepository servicioRepository,
-            TrayectoRepository trayectoRepository, SegmentoVueloRepository segmentoRepository,
-            CalculoViajeService calculoViajeService) {
+    public ReglasViajeService(ViajeRepository viajeRepository, ViajePasajeroRepository viajePasajeroRepository,
+            ServicioRepository servicioRepository, TrayectoRepository trayectoRepository,
+            SegmentoVueloRepository segmentoRepository, CalculoViajeService calculoViajeService) {
+        this.viajeRepository = viajeRepository;
         this.viajePasajeroRepository = viajePasajeroRepository;
         this.servicioRepository = servicioRepository;
         this.trayectoRepository = trayectoRepository;
@@ -44,6 +48,43 @@ public class ReglasViajeService {
         if (viaje.getEstado().equals("CANCELADO")) {
             throw new IllegalArgumentException("El viaje está cancelado y no se puede modificar");
         }
+    }
+
+    // Busca el viaje y revisa que exista y que no esté cancelado.
+    public Viaje viajeEditable(Integer idViaje) {
+        if (idViaje == null) {
+            throw new IllegalArgumentException("Falta el campo idViaje");
+        }
+        Optional<Viaje> viaje = viajeRepository.findById(idViaje);
+        if (viaje.isEmpty()) {
+            throw new IllegalArgumentException("No existe el viaje " + idViaje);
+        }
+        exigirNoCancelado(viaje.get());
+        return viaje.get();
+    }
+
+    // El viaje al que pertenece un servicio.
+    public Viaje viajeEditableDelServicio(Integer idServicio) {
+        if (idServicio == null) {
+            throw new IllegalArgumentException("Falta el campo idServicio");
+        }
+        Optional<Servicio> servicio = servicioRepository.findById(idServicio);
+        if (servicio.isEmpty()) {
+            throw new IllegalArgumentException("No existe el servicio " + idServicio);
+        }
+        return viajeEditable(servicio.get().getIdViaje());
+    }
+
+    // El viaje al que pertenece un trayecto (trayecto -> servicio -> viaje).
+    public Viaje viajeEditableDelTrayecto(Integer idTrayecto) {
+        if (idTrayecto == null) {
+            throw new IllegalArgumentException("Falta el campo idTrayecto");
+        }
+        Optional<Trayecto> trayecto = trayectoRepository.findById(idTrayecto);
+        if (trayecto.isEmpty()) {
+            throw new IllegalArgumentException("No existe el trayecto " + idTrayecto);
+        }
+        return viajeEditableDelServicio(trayecto.get().getIdServicio());
     }
 
     // Lista de todo lo que le falta al viaje para confirmarse. Si la lista está vacía, se puede confirmar.

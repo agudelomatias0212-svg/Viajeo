@@ -14,7 +14,6 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-import com.viajeo.models.AutorizacionDatos;
 import com.viajeo.models.Cliente;
 import com.viajeo.service.ClienteService;
 
@@ -81,21 +80,6 @@ public class ClienteController {
         try {
             boolean deleted = clienteService.delete(id);
             return deleted ? ResponseEntity.ok().build() : ResponseEntity.notFound().build();
-        } catch (IllegalArgumentException e) {
-            return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(e.getMessage());
-        }
-    }
-
-    // Autorizaciones de tratamiento de datos del cliente
-    @GetMapping("/{id}/autorizaciones")
-    public ResponseEntity<?> getAutorizaciones(@PathVariable Integer id) {
-        return ResponseEntity.ok(clienteService.getAutorizaciones(id));
-    }
-
-    @PostMapping("/{id}/autorizaciones")
-    public ResponseEntity<?> createAutorizacion(@PathVariable Integer id, @RequestBody AutorizacionDatos autorizacion) {
-        try {
-            return ResponseEntity.ok(clienteService.createAutorizacion(id, autorizacion));
         } catch (IllegalArgumentException e) {
             return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(e.getMessage());
         }

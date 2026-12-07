@@ -50,6 +50,12 @@ public class TareaController {
         }
     }
 
+    // Read (por viaje)
+    @GetMapping("/viaje/{idViaje}")
+    public ResponseEntity<?> getByViaje(@PathVariable Integer idViaje) {
+        return ResponseEntity.ok(tareaService.getByViaje(idViaje));
+    }
+
     // Read (By ID)
     @GetMapping("/{id}")
     public ResponseEntity<?> getById(@PathVariable Integer id) {

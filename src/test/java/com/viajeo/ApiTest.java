@@ -48,6 +48,12 @@ class ApiTest {
         return mvc.perform(peticion).andExpect(status().is(estadoEsperado)).andReturn().getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
     }
 
+    // POST de algo que pertenece a otra cosa: agrega al cuerpo el id del "padre" (idViaje, idServicio...).
+    private String conPadre(String url, String campo, int idPadre, String cuerpo, int estadoEsperado) throws Exception {
+        String completo = "{\"" + campo + "\":" + idPadre + "," + cuerpo.trim().substring(1);
+        return enviar("POST", url, completo, estadoEsperado);
+    }
+
     private int id(String respuesta) throws Exception {
         return json.readTree(respuesta).get("id").asInt();
     }
@@ -111,7 +117,7 @@ class ApiTest {
         assertThat(enviar("POST", "/api/clientes", """
                 {"nombres":"Otro","apellidos":"Cliente","telefono":"+573115550101"}
                 """, 400)).contains("Ya existe un cliente");
-        enviar("POST", "/api/clientes/" + idCliente + "/autorizaciones",
+        conPadre("/api/autorizaciones", "idCliente", idCliente,
                 "{\"idUsuario\":" + idUsuario + ",\"canal\":\"WHATSAPP\"}", 200);
         mvc.perform(get("/api/clientes/buscar/Ruiz")).andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].nombres").value("Carlos"));
@@ -130,39 +136,41 @@ class ApiTest {
         assertThat(enviar("POST", "/api/viajes/" + idViaje + "/confirmar", null, 400))
                 .contains("No se puede confirmar").contains("no tiene pasajeros");
 
-        enviar("POST", "/api/viajes/" + idViaje + "/pasajeros/" + idPasajero, null, 200);
-        int idVuelo = id(enviar("POST", "/api/viajes/" + idViaje + "/servicios", """
+        enviar("POST", "/api/viaje-pasajeros", "{\"idViaje\":" + idViaje + ",\"idPasajero\":" + idPasajero + "}", 200);
+        mvc.perform(get("/api/viaje-pasajeros/viaje/" + idViaje + "/pasajeros")).andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].numeroDocumento").value("900800700"));
+        int idVuelo = id(conPadre("/api/servicios", "idViaje", idViaje, """
                 {"tipo":"VUELO","descripcion":"Tiquetes Bogotá - Cancún","precioCliente":2400000,"costoCotizado":2000000}
                 """, 200));
-        int idIda = id(enviar("POST", "/api/servicios/" + idVuelo + "/trayectos", "{\"tipo\":\"IDA\"}", 200));
-        enviar("POST", "/api/trayectos/" + idIda + "/segmentos", """
+        int idIda = id(conPadre("/api/trayectos", "idServicio", idVuelo, "{\"tipo\":\"IDA\"}", 200));
+        conPadre("/api/segmentos", "idTrayecto", idIda, """
                 {"idAerolinea":2,"numeroVuelo":"CM520","origen":"bog","destino":"pty",
                  "salida":"%sT06:00:00","llegada":"%sT07:30:00"}
                 """.formatted(salida, salida), 200);
-        enviar("POST", "/api/trayectos/" + idIda + "/segmentos", """
+        conPadre("/api/segmentos", "idTrayecto", idIda, """
                 {"idAerolinea":2,"numeroVuelo":"CM316","origen":"PTY","destino":"CUN",
                  "salida":"%sT09:00:00","llegada":"%sT11:30:00"}
                 """.formatted(salida, salida), 200);
-        int idRegreso = id(enviar("POST", "/api/servicios/" + idVuelo + "/trayectos", "{\"tipo\":\"REGRESO\"}", 200));
-        enviar("POST", "/api/trayectos/" + idRegreso + "/segmentos", """
+        int idRegreso = id(conPadre("/api/trayectos", "idServicio", idVuelo, "{\"tipo\":\"REGRESO\"}", 200));
+        conPadre("/api/segmentos", "idTrayecto", idRegreso, """
                 {"idAerolinea":1,"numeroVuelo":"AV257","origen":"CUN","destino":"BOG",
                  "salida":"%sT15:00:00","llegada":"%sT18:00:00"}
                 """.formatted(salida.plusDays(7), salida.plusDays(7)), 200);
-        enviar("POST", "/api/viajes/" + idViaje + "/servicios", """
+        conPadre("/api/servicios", "idViaje", idViaje, """
                 {"tipo":"HOTEL","descripcion":"Hotel Riu Cancún","precioCliente":1800000,"costoCotizado":1500000,
                  "fechaInicio":"%sT15:00:00","fechaFin":"%sT12:00:00"}
                 """.formatted(salida, salida.plusDays(7)), 200);
-        enviar("POST", "/api/viajes/" + idViaje + "/servicios", """
+        conPadre("/api/servicios", "idViaje", idViaje, """
                 {"tipo":"TRASLADO","descripcion":"Aeropuerto - hotel","precioCliente":200000,"costoCotizado":150000,
                  "fechaInicio":"%sT12:00:00"}
                 """.formatted(salida), 200);
         // Un hotel sin fecha de ingreso no se acepta.
-        assertThat(enviar("POST", "/api/viajes/" + idViaje + "/servicios", """
+        assertThat(conPadre("/api/servicios", "idViaje", idViaje, """
                 {"tipo":"HOTEL","descripcion":"Sin fecha","precioCliente":1,"costoCotizado":1}
                 """, 400)).contains("fechaInicio");
         // Es un paquete y todavía no tiene seguro.
         assertThat(enviar("POST", "/api/viajes/" + idViaje + "/confirmar", null, 400)).contains("seguro");
-        enviar("POST", "/api/viajes/" + idViaje + "/servicios", """
+        conPadre("/api/servicios", "idViaje", idViaje, """
                 {"tipo":"SEGURO","descripcion":"Asistencia médica","precioCliente":100000,"costoCotizado":80000}
                 """, 200);
 
@@ -180,9 +188,9 @@ class ApiTest {
                 .andExpect(jsonPath("$.estadoMostrado").value("CONFIRMADO"));
 
         // Abono por todo el saldo: la tarea de cobro se completa sola.
-        enviar("POST", "/api/viajes/" + idViaje + "/abonos",
+        conPadre("/api/abonos", "idViaje", idViaje,
                 "{\"idUsuario\":" + idUsuario + ",\"valor\":4800000,\"medioPago\":\"TRANSFERENCIA\"}", 200);
-        mvc.perform(get("/api/viajes/" + idViaje + "/tareas")).andExpect(status().isOk())
+        mvc.perform(get("/api/tareas/viaje/" + idViaje)).andExpect(status().isOk())
                 .andExpect(jsonPath("$.length()").value(8))
                 .andExpect(jsonPath("$[?(@.estado == 'COMPLETADA')].titulo").value(org.hamcrest.Matchers.hasItem(containsString("Cobrar saldo"))));
         mvc.perform(get("/api/viajes/" + idViaje + "/resumen"))
@@ -209,6 +217,8 @@ class ApiTest {
                 .andExpect(content().string(containsString("/api/usuarios/login")))
                 .andExpect(content().string(containsString("/api/usuarios/registro")))
                 .andExpect(content().string(containsString("/api/viajes/{id}/confirmar")))
+                .andExpect(content().string(containsString("/api/abonos")))
+                .andExpect(content().string(containsString("/api/segmentos")))
                 .andExpect(content().string(containsString("/api/tareas/tablero")));
         mvc.perform(get("/api/reglas-tarea")).andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(6));
         mvc.perform(get("/api/aeropuertos")).andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(21));

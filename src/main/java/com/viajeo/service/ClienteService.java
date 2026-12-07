@@ -6,28 +6,18 @@ import java.util.Optional;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
-import com.viajeo.models.AutorizacionDatos;
 import com.viajeo.models.Cliente;
-import com.viajeo.repository.AutorizacionDatosRepository;
 import com.viajeo.repository.ClienteRepository;
-import com.viajeo.repository.UsuarioRepository;
 import com.viajeo.repository.ViajeRepository;
 
 @Service
 public class ClienteService {
-    private static final List<String> CANALES = List.of("WHATSAPP", "PRESENCIAL", "CORREO", "TELEFONO");
-
     private final ClienteRepository clienteRepository;
-    private final AutorizacionDatosRepository autorizacionRepository;
-    private final UsuarioRepository usuarioRepository;
     private final ViajeRepository viajeRepository;
 
     @Autowired
-    public ClienteService(ClienteRepository clienteRepository, AutorizacionDatosRepository autorizacionRepository,
-            UsuarioRepository usuarioRepository, ViajeRepository viajeRepository) {
+    public ClienteService(ClienteRepository clienteRepository, ViajeRepository viajeRepository) {
         this.clienteRepository = clienteRepository;
-        this.autorizacionRepository = autorizacionRepository;
-        this.usuarioRepository = usuarioRepository;
         this.viajeRepository = viajeRepository;
     }
 
@@ -74,29 +64,6 @@ public class ClienteService {
             throw new IllegalArgumentException("El cliente tiene viajes y no se puede eliminar");
         }
         return clienteRepository.delete(id);
-    }
-
-    // Autorización de tratamiento de datos personales (Ley 1581): quién la registró, cuándo y por qué canal.
-    public AutorizacionDatos createAutorizacion(Integer idCliente, AutorizacionDatos autorizacion) {
-        if (clienteRepository.findById(idCliente).isEmpty()) {
-            throw new IllegalArgumentException("No existe el cliente " + idCliente);
-        }
-        Utilidades.requerido(autorizacion.getIdUsuario(), "idUsuario");
-        if (usuarioRepository.findById(autorizacion.getIdUsuario()).isEmpty()) {
-            throw new IllegalArgumentException("No existe el usuario " + autorizacion.getIdUsuario());
-        }
-        Utilidades.opcion(autorizacion.getCanal(), "canal", CANALES);
-        if (Utilidades.vacio(autorizacion.getVersionPolitica())) {
-            autorizacion.setVersionPolitica("1.0");
-        }
-        autorizacion.setId(null);
-        autorizacion.setIdCliente(idCliente);
-        autorizacion.setFechaHora(Utilidades.ahora());
-        return autorizacionRepository.create(autorizacion);
-    }
-
-    public List<AutorizacionDatos> getAutorizaciones(Integer idCliente) {
-        return autorizacionRepository.findByIdCliente(idCliente);
     }
 
     private void validar(Cliente cliente) {

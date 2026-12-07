@@ -14,15 +14,12 @@ import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-import com.viajeo.models.SegmentoVuelo;
 import com.viajeo.models.Servicio;
-import com.viajeo.models.Trayecto;
 import com.viajeo.service.ServicioService;
 
-// Servicios de un viaje y, para los vuelos, sus trayectos y segmentos.
-// (Para crear un servicio se usa POST /api/viajes/{id}/servicios.)
+// Servicios de un viaje: vuelo, hotel, traslado, seguro...
 @RestController
-@RequestMapping("/api")
+@RequestMapping("/api/servicios")
 public class ServicioController {
 
     private final ServicioService servicioService;
@@ -32,9 +29,30 @@ public class ServicioController {
         this.servicioService = servicioService;
     }
 
-    // --- Servicios ---
+    // Create
+    @PostMapping
+    public ResponseEntity<?> create(@RequestBody Servicio servicio) {
+        try {
+            return ResponseEntity.ok(servicioService.create(servicio));
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(e.getMessage());
+        }
+    }
 
-    @GetMapping("/servicios/{id}")
+    // Read (All)
+    @GetMapping
+    public ResponseEntity<?> getAll() {
+        return ResponseEntity.ok(servicioService.getAll());
+    }
+
+    // Read (por viaje)
+    @GetMapping("/viaje/{idViaje}")
+    public ResponseEntity<?> getByViaje(@PathVariable Integer idViaje) {
+        return ResponseEntity.ok(servicioService.getByViaje(idViaje));
+    }
+
+    // Read (By ID)
+    @GetMapping("/{id}")
     public ResponseEntity<?> getById(@PathVariable Integer id) {
         Optional<Servicio> optionalServicio = servicioService.getById(id);
         if (optionalServicio.isEmpty()) {
@@ -43,7 +61,8 @@ public class ServicioController {
         return ResponseEntity.ok(optionalServicio.get());
     }
 
-    @PutMapping("/servicios/{id}")
+    // Update
+    @PutMapping("/{id}")
     public ResponseEntity<?> update(@PathVariable Integer id, @RequestBody Servicio servicio) {
         try {
             Optional<Servicio> optionalServicio = servicioService.update(id, servicio);
@@ -56,75 +75,11 @@ public class ServicioController {
         }
     }
 
-    @DeleteMapping("/servicios/{id}")
+    // Delete
+    @DeleteMapping("/{id}")
     public ResponseEntity<?> delete(@PathVariable Integer id) {
         try {
             boolean deleted = servicioService.delete(id);
-            return deleted ? ResponseEntity.ok().build() : ResponseEntity.notFound().build();
-        } catch (IllegalArgumentException e) {
-            return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(e.getMessage());
-        }
-    }
-
-    // --- Trayectos de un vuelo ---
-
-    @GetMapping("/servicios/{id}/trayectos")
-    public ResponseEntity<?> getTrayectos(@PathVariable Integer id) {
-        return ResponseEntity.ok(servicioService.getTrayectos(id));
-    }
-
-    @PostMapping("/servicios/{id}/trayectos")
-    public ResponseEntity<?> createTrayecto(@PathVariable Integer id, @RequestBody Trayecto trayecto) {
-        try {
-            return ResponseEntity.ok(servicioService.createTrayecto(id, trayecto));
-        } catch (IllegalArgumentException e) {
-            return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(e.getMessage());
-        }
-    }
-
-    @DeleteMapping("/trayectos/{id}")
-    public ResponseEntity<?> deleteTrayecto(@PathVariable Integer id) {
-        try {
-            boolean deleted = servicioService.deleteTrayecto(id);
-            return deleted ? ResponseEntity.ok().build() : ResponseEntity.notFound().build();
-        } catch (IllegalArgumentException e) {
-            return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(e.getMessage());
-        }
-    }
-
-    // --- Segmentos de un trayecto ---
-
-    @GetMapping("/trayectos/{id}/segmentos")
-    public ResponseEntity<?> getSegmentos(@PathVariable Integer id) {
-        return ResponseEntity.ok(servicioService.getSegmentos(id));
-    }
-
-    @PostMapping("/trayectos/{id}/segmentos")
-    public ResponseEntity<?> createSegmento(@PathVariable Integer id, @RequestBody SegmentoVuelo segmento) {
-        try {
-            return ResponseEntity.ok(servicioService.createSegmento(id, segmento));
-        } catch (IllegalArgumentException e) {
-            return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(e.getMessage());
-        }
-    }
-
-    @PutMapping("/segmentos/{id}")
-    public ResponseEntity<?> updateSegmento(@PathVariable Integer id, @RequestBody SegmentoVuelo segmento) {
-        try {
-            Optional<SegmentoVuelo> optionalSegmento = servicioService.updateSegmento(id, segmento);
-            if (optionalSegmento.isEmpty()) {
-                return ResponseEntity.notFound().build();
-            }
-            return ResponseEntity.ok(optionalSegmento.get());
-        } catch (IllegalArgumentException e) {
-            return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(e.getMessage());
-        }
-    }
-
-    @DeleteMapping("/segmentos/{id}")
-    public ResponseEntity<?> deleteSegmento(@PathVariable Integer id) {
-        try {
-            boolean deleted = servicioService.deleteSegmento(id);
             return deleted ? ResponseEntity.ok().build() : ResponseEntity.notFound().build();
         } catch (IllegalArgumentException e) {
             return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(e.getMessage());

@@ -27,14 +27,6 @@ public class Cliente {
 
     private String email;
 
-    @Column(name = "contacto_emerg_nombre")
-    private String contactoEmergNombre;
-
-    @Column(name = "contacto_emerg_telefono")
-    private String contactoEmergTelefono;
-
-    private String preferencias;
-
     @Column(name = "fecha_creacion")
     private LocalDateTime fechaCreacion;
 
@@ -64,18 +56,6 @@ public class Cliente {
         return email;
     }
 
-    public String getContactoEmergNombre() {
-        return contactoEmergNombre;
-    }
-
-    public String getContactoEmergTelefono() {
-        return contactoEmergTelefono;
-    }
-
-    public String getPreferencias() {
-        return preferencias;
-    }
-
     public LocalDateTime getFechaCreacion() {
         return fechaCreacion;
     }
@@ -100,18 +80,6 @@ public class Cliente {
 
     public void setEmail(String email) {
         this.email = email;
-    }
-
-    public void setContactoEmergNombre(String contactoEmergNombre) {
-        this.contactoEmergNombre = contactoEmergNombre;
-    }
-
-    public void setContactoEmergTelefono(String contactoEmergTelefono) {
-        this.contactoEmergTelefono = contactoEmergTelefono;
-    }
-
-    public void setPreferencias(String preferencias) {
-        this.preferencias = preferencias;
     }
 
     public void setFechaCreacion(LocalDateTime fechaCreacion) {

@@ -19,17 +19,11 @@ public class Servicio {
     @Column(name = "viaje_id", nullable = false)
     private Integer idViaje;
 
-    @Column(name = "proveedor_id")
-    private Integer idProveedor;
-
     @Column(nullable = false)
     private String tipo;
 
     @Column(nullable = false)
     private String descripcion;
-
-    @Column(name = "codigo_reserva")
-    private String codigoReserva;
 
     @Column(name = "fecha_inicio")
     private LocalDateTime fechaInicio;
@@ -40,11 +34,8 @@ public class Servicio {
     @Column(name = "precio_cliente", nullable = false)
     private Double precioCliente;
 
-    @Column(name = "costo_cotizado", nullable = false)
-    private Double costoCotizado;
-
-    @Column(name = "costo_real")
-    private Double costoReal;
+    @Column(nullable = false)
+    private Double costo;
 
     // Constructor por defecto (necesario para JPA y Jackson)
     public Servicio() {
@@ -60,20 +51,12 @@ public class Servicio {
         return idViaje;
     }
 
-    public Integer getIdProveedor() {
-        return idProveedor;
-    }
-
     public String getTipo() {
         return tipo;
     }
 
     public String getDescripcion() {
         return descripcion;
-    }
-
-    public String getCodigoReserva() {
-        return codigoReserva;
     }
 
     public LocalDateTime getFechaInicio() {
@@ -88,12 +71,8 @@ public class Servicio {
         return precioCliente;
     }
 
-    public Double getCostoCotizado() {
-        return costoCotizado;
-    }
-
-    public Double getCostoReal() {
-        return costoReal;
+    public Double getCosto() {
+        return costo;
     }
 
     // --- Setters ---
@@ -106,20 +85,12 @@ public class Servicio {
         this.idViaje = idViaje;
     }
 
-    public void setIdProveedor(Integer idProveedor) {
-        this.idProveedor = idProveedor;
-    }
-
     public void setTipo(String tipo) {
         this.tipo = tipo;
     }
 
     public void setDescripcion(String descripcion) {
         this.descripcion = descripcion;
-    }
-
-    public void setCodigoReserva(String codigoReserva) {
-        this.codigoReserva = codigoReserva;
     }
 
     public void setFechaInicio(LocalDateTime fechaInicio) {
@@ -134,11 +105,7 @@ public class Servicio {
         this.precioCliente = precioCliente;
     }
 
-    public void setCostoCotizado(Double costoCotizado) {
-        this.costoCotizado = costoCotizado;
-    }
-
-    public void setCostoReal(Double costoReal) {
-        this.costoReal = costoReal;
+    public void setCosto(Double costo) {
+        this.costo = costo;
     }
 }

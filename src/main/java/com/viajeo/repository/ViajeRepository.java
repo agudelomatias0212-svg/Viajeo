@@ -49,13 +49,6 @@ public class ViajeRepository {
         return query.getResultList();
     }
 
-    @Transactional
-    public List<Viaje> findByEstado(String estado) {
-        Query query = entityManager.createNativeQuery("SELECT * FROM viajes WHERE estado = :estado ORDER BY id", Viaje.class);
-        query.setParameter("estado", estado);
-        return query.getResultList();
-    }
-
     // merge actualiza la fila que tiene el mismo id del objeto
     @Transactional
     public Viaje update(Viaje viaje) {

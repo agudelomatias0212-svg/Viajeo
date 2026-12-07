@@ -1,5 +1,6 @@
 package com.viajeo.service;
 
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 
@@ -35,13 +36,13 @@ public class UsuarioService {
         usuario.setContrasena(passwordEncoder.encode(usuario.getContrasena()));
         usuario.setRol("ASESOR");
         usuario.setActivo(true);
-        usuario.setFechaCreacion(Utilidades.ahora());
+        usuario.setFechaCreacion(LocalDateTime.now());
         return usuarioRepository.create(usuario);
     }
 
     // Login: devuelve el usuario solo si el email existe y la contraseña coincide con la encriptada.
     public Optional<Usuario> login(String email, String contrasena) {
-        if (Utilidades.vacio(email) || Utilidades.vacio(contrasena)) {
+        if (email == null || contrasena == null) {
             return Optional.empty();
         }
         Optional<Usuario> optionalUsuario = usuarioRepository.findByEmail(email.trim().toLowerCase());
@@ -74,12 +75,14 @@ public class UsuarioService {
         if (usuario.getRol() == null) {
             usuario.setRol(actual.getRol());
         }
-        Utilidades.opcion(usuario.getRol(), "rol", ROLES);
+        if (!ROLES.contains(usuario.getRol())) {
+            throw new IllegalArgumentException("El rol debe ser uno de " + ROLES);
+        }
         if (usuario.getActivo() == null) {
             usuario.setActivo(actual.getActivo());
         }
         // Si no envían contraseña nueva se conserva la que ya estaba encriptada.
-        if (Utilidades.vacio(usuario.getContrasena())) {
+        if (usuario.getContrasena() == null || usuario.getContrasena().isBlank()) {
             usuario.setContrasena(actual.getContrasena());
         } else {
             validarContrasena(usuario.getContrasena());
@@ -95,10 +98,13 @@ public class UsuarioService {
     }
 
     private void validar(Usuario usuario) {
-        Utilidades.requerido(usuario.getNombres(), "nombres");
-        Utilidades.requerido(usuario.getApellidos(), "apellidos");
-        Utilidades.requerido(usuario.getEmail(), "email");
-        if (!usuario.getEmail().contains("@")) {
+        if (usuario.getNombres() == null || usuario.getNombres().isBlank()) {
+            throw new IllegalArgumentException("Falta el campo nombres");
+        }
+        if (usuario.getApellidos() == null || usuario.getApellidos().isBlank()) {
+            throw new IllegalArgumentException("Falta el campo apellidos");
+        }
+        if (usuario.getEmail() == null || !usuario.getEmail().contains("@")) {
             throw new IllegalArgumentException("El email no es válido");
         }
     }

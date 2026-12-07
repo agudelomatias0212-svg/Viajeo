@@ -44,12 +44,6 @@ public class ClienteController {
         return ResponseEntity.ok(clienteService.getAll());
     }
 
-    // Buscar por nombres, apellidos o teléfono
-    @GetMapping("/buscar/{texto}")
-    public ResponseEntity<?> buscar(@PathVariable String texto) {
-        return ResponseEntity.ok(clienteService.buscar(texto));
-    }
-
     // Read (By ID)
     @GetMapping("/{id}")
     public ResponseEntity<?> getById(@PathVariable Integer id) {

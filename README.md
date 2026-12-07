@@ -1,6 +1,7 @@
 # Viajeo — Backend
 
-API REST para una agencia de viajes: **gestión de viajes** y **tareas automáticas**.
+API REST para una agencia de viajes. Tiene **login, registro y dos funcionalidades**:
+gestión de viajes y tareas automáticas.
 Proyecto SENA — Matias Agudelo Merchán y Emanuel Castaño Gómez.
 
 Spring Boot 3.4.3 · Java 17 · MariaDB · JPA · Swagger · BCrypt.
@@ -10,10 +11,9 @@ Está escrito con el mismo estilo del ejemplo del instructor (`spring-encriptaci
 
 | Requisito del instructor | Dónde está |
 |---|---|
-| Backend con base de datos y JPA | `models/` (15 entidades = 15 tablas) y `repository/` (con `EntityManager`) |
+| Backend con base de datos y JPA | `models/` (5 entidades = 5 tablas) y `repository/` (con `EntityManager`) |
 | Swagger | http://localhost:8080/swagger-ui.html |
 | Carpetas de capas organizadas | `models`, `repository`, `service`, `controller` |
-| Cada modelo con sus capas | Los 15 modelos tienen su propio `Repository`, `Service` y `Controller` |
 | Registro y login con contraseña encriptada | `UsuarioController` y `UsuarioService` (BCrypt con `PasswordEncoder`) |
 | Mínimo 2 funcionalidades | (1) Gestión de viajes · (2) Tareas automáticas |
 
@@ -23,42 +23,72 @@ Está escrito con el mismo estilo del ejemplo del instructor (`spring-encriptaci
 src/main/java/com/viajeo/
 ├── ViajeoApplication.java   Clase principal: carga el .env y arranca
 ├── SecurityConfig.java      Bean del PasswordEncoder (BCrypt)
-├── models/                  15 entidades: una clase por tabla, con getters y setters
-├── repository/              15 repositorios: consultas con EntityManager
-├── service/                 15 services (uno por modelo) + 5 de lógica
-└── controller/              15 controllers (uno por modelo)
+├── models/                  Usuario, Cliente, Viaje, Servicio, Tarea
+├── repository/              Un repositorio por modelo (consultas con EntityManager)
+├── service/                 Un service por modelo (validaciones y reglas)
+└── controller/              Un controller por modelo (los endpoints)
 ```
+
+Cada modelo tiene su `XxxRepository`, su `XxxService` y su `XxxController`:
+
+| Tabla | Para qué | Endpoints |
+|---|---|---|
+| `usuarios` | Quien usa el sistema (asesor). Registro y login | `/api/usuarios` |
+| `clientes` | A quién se le vende el viaje | `/api/clientes` |
+| `viajes` | El viaje de un cliente, con su estado | `/api/viajes` |
+| `servicios` | Lo que incluye el viaje: vuelo, hotel, traslado, seguro | `/api/servicios` |
+| `tareas` | Pendientes que el sistema crea solo | `/api/tareas` |
 
 Cómo se hizo cada cosa (igual que en el ejemplo del instructor):
 
 - **Entidades:** `@Entity`, `@Table`, `@Id`, `@GeneratedValue`, `@Column`. Las relaciones se guardan
   como el id de la otra tabla (`idCliente`, `idViaje`...), igual que `idUsuario` en `Compra`.
-- **Listas de valores** (estado, tipo, rol...): son `String`, como `rol` en `Usuario`.
+- **Listas de valores** (estado, tipo, rol): son `String`, como `rol` en `Usuario`.
   El service revisa que el valor sea uno de los permitidos.
 - **Repositorios:** `persist` para crear, consultas nativas (`SELECT`, `DELETE`) y `merge` para actualizar.
+- **Services:** validan los datos. Si algo está mal lanzan `IllegalArgumentException` con el mensaje.
 - **Controllers:** `ResponseEntity<?>`. Reciben y devuelven la entidad. Si algo no existe responden
-  `404`; si un dato está mal responden `400` con el mensaje en texto.
+  `404`; si un dato está mal responden `400` con el mensaje en texto (`try/catch`).
 - **Login:** `LoginRequest` y `LoginResponse` son clases internas de `UsuarioController`.
   No hay token: el login responde id, email y rol.
 
-Cada modelo tiene su `XxxRepository`, su `XxxService` y su `XxxController`
-(por ejemplo `Abono` → `AbonoRepository` → `AbonoService` → `AbonoController` en `/api/abonos`).
-Lo que pertenece a otra cosa lleva el id en el cuerpo: un abono lleva `idViaje`, un trayecto `idServicio`.
+## Las dos funcionalidades
 
-Además hay cinco clases en `service` que no son de ninguna tabla, porque son lógica y no datos:
-`MotorTareasService`, `CalculoViajeService`, `ReglasViajeService`, `DatosInicialesService` y `Utilidades`.
+### 1. Gestión de viajes (`ViajeService` y `ServicioService`)
 
-Clases para explicar en la sustentación:
+- Un viaje pertenece a un cliente y lo atiende un asesor. Nace **COTIZADO**.
+- Se le agregan servicios: `VUELO`, `HOTEL`, `TRASLADO`, `SEGURO` u `OTRO`, cada uno con lo que
+  paga el cliente (`precioCliente`) y lo que le cuesta a la agencia (`costo`).
+- `GET /api/viajes/{id}/resumen` calcula el **total, el costo y la ganancia** sumando los servicios.
+  Esos valores no se guardan en la base de datos: se calculan cada vez.
+- `POST /api/viajes/{id}/confirmar` pasa el viaje a **CONFIRMADO**, pero solo si está completo:
+  debe tener al menos un servicio, y si es un `PAQUETE` debe incluir un seguro.
+- `POST /api/viajes/{id}/cancelar` lo deja **CANCELADO** (no se borra) y ya no se puede modificar.
 
-- `service/MotorTareasService` — una sola operación, `sincronizar`, que deja las tareas de un viaje
-  como deben estar. No duplica tareas porque cada una tiene una clave única (`clave_origen`).
-- `service/CalculoViajeService` — total, saldo, ganancia, fechas y estado mostrado se **calculan**,
-  no se guardan (3FN).
-- `service/ReglasViajeService` — qué le falta a un viaje para poder confirmarse.
+### 2. Tareas automáticas (`TareaService`)
+
+Nadie escribe las tareas a mano. Cuando un viaje se confirma, el sistema crea una tarea por cada servicio:
+
+| Servicio | Tarea que se crea | Cuándo vence |
+|---|---|---|
+| `VUELO` | Hacer check-in | 48 horas antes del vuelo |
+| `HOTEL` | Confirmar hotel | 3 días antes del ingreso |
+| `TRASLADO` | Confirmar traslado | 2 días antes |
+| `SEGURO`, `OTRO` | Ninguna | — |
+
+Todo lo hace un solo método, `TareaService.sincronizar(viaje)`, que se llama cada vez que cambia
+el viaje o uno de sus servicios:
+
+- Si el servicio no tiene tarea, la crea. Si ya la tiene, no la duplica.
+- Si cambia la fecha del servicio, mueve el vencimiento de la tarea pendiente.
+- Si se elimina el servicio o se cancela el viaje, la tarea pendiente queda **CANCELADA**.
+- Una tarea **COMPLETADA** nunca se toca.
+
+`POST /api/tareas/{id}/completar` marca la tarea como hecha y guarda quién la hizo y cuándo.
 
 ## Cómo arrancar
 
-1. En el `.env` (junto al `pom.xml`) van las tres líneas de la base de datos:
+1. En el `.env` (junto al `pom.xml`) van las líneas de la base de datos (ver `.env.example`):
    ```
    SPRING_DATASOURCE_URL=jdbc:mariadb://localhost:3090/viajeo?createDatabaseIfNotExist=true
    SPRING_DATASOURCE_USERNAME=root
@@ -71,28 +101,43 @@ Clases para explicar en la sustentación:
    ```
 3. Abrir Swagger: http://localhost:8080/swagger-ui.html
 
-Al arrancar se crean las tablas (`ddl-auto=update`) y, si están vacías, se llenan las de apoyo:
-6 reglas de tareas, 21 aeropuertos, 8 aerolíneas y 2 proveedores (`DatosInicialesService`).
+Al arrancar se crean solas las 5 tablas (`ddl-auto=update`).
 
 ## Recorrido para la demostración (en Swagger)
 
 1. `POST /api/usuarios/registro` → crea el usuario; la respuesta no trae la contraseña.
    En la tabla `usuarios` la contraseña queda encriptada (`$2a$10$...`).
+   ```json
+   { "nombres": "Laura", "apellidos": "Gomez", "email": "laura@viajeo.com", "contrasena": "clave12345" }
+   ```
 2. `POST /api/usuarios/login` → responde `id`, `email` y `rol`. Con otra contraseña responde 401.
-3. `POST /api/clientes` y `POST /api/pasajeros`.
-4. `POST /api/viajes` con `idCliente` e `idAsesor` → queda **COTIZADO**.
-5. `POST /api/viaje-pasajeros` con `idViaje` e `idPasajero`.
-6. `POST /api/viajes/{id}/confirmar` → responde 400 con la lista de lo que le falta.
-7. `POST /api/servicios` con `idViaje` (VUELO, HOTEL, TRASLADO, SEGURO).
-   Para el vuelo: `POST /api/trayectos` con `idServicio` (IDA, REGRESO) y
-   `POST /api/segmentos` con `idTrayecto` (un segmento por cada avión).
-8. `POST /api/viajes/{id}/confirmar` → responde las **8 tareas** creadas automáticamente.
-9. `GET /api/viajes/{id}/resumen` → total, abonado, saldo y ganancia calculados.
-10. `POST /api/abonos` con `idViaje` por todo el saldo → la tarea de cobro se completa sola
-    (`GET /api/tareas/viaje/{idViaje}`).
-11. `GET /api/tareas/tablero` → tareas vencidas, de hoy, próximas y saldos por cobrar.
+   ```json
+   { "email": "laura@viajeo.com", "contrasena": "clave12345" }
+   ```
+3. `POST /api/clientes`
+   ```json
+   { "nombres": "Ana", "apellidos": "Lopez", "telefono": "3115550001" }
+   ```
+4. `POST /api/viajes` → queda **COTIZADO**.
+   ```json
+   { "idCliente": 1, "idAsesor": 1, "tipoVenta": "PAQUETE", "destino": "Cartagena" }
+   ```
+5. `POST /api/servicios` (una vez por servicio: vuelo, hotel y traslado).
+   ```json
+   { "idViaje": 1, "tipo": "VUELO", "descripcion": "Avianca MDE-CTG", "fechaInicio": "2027-03-10T08:00:00", "precioCliente": 1200000, "costo": 1000000 }
+   ```
+6. `POST /api/viajes/1/confirmar` → responde **400**: a un paquete le falta el seguro.
+7. `POST /api/servicios` con el seguro y `GET /api/viajes/1/resumen` → total, costo y ganancia.
+   ```json
+   { "idViaje": 1, "tipo": "SEGURO", "descripcion": "Asistencia medica", "precioCliente": 90000, "costo": 60000 }
+   ```
+8. `POST /api/viajes/1/confirmar` → responde las **3 tareas** que se crearon solas.
+9. `GET /api/tareas/viaje/1` → las tareas con su fecha de vencimiento.
+10. `POST /api/tareas/1/completar` con `{ "completadaPor": 1 }` → queda **COMPLETADA**.
+11. `PUT /api/servicios/1` cambiando `fechaInicio` → la tarea de check-in cambia de fecha.
+12. `POST /api/viajes/1/cancelar` → las tareas pendientes quedan **CANCELADAS**.
 
-El mismo recorrido está automatizado en `ApiTest`.
+El mismo recorrido está automatizado en `ViajeoApiTests`.
 
 ## Pruebas
 
@@ -100,15 +145,15 @@ El mismo recorrido está automatizado en `ApiTest`.
 $env:JAVA_HOME="$env:USERPROFILE\.jdks\openjdk-17.0.2"; .\mvnw.cmd test
 ```
 
-17 pruebas sobre H2 en memoria, así que no tocan la base real:
+16 pruebas sobre H2 en memoria, así que no tocan la base real:
 
-- `MotorTareasTest` — las 10 pruebas del motor de tareas, las reglas del viaje y los cálculos.
-- `ApiTest` — registro y login con contraseña encriptada, el caso Cancún completo por la API y Swagger.
+- `ViajeoServiceTests` (13) — registro y login, reglas del viaje y las tareas automáticas.
+- `ViajeoApiTests` (3) — registro y login por la API, el flujo completo de un viaje y Swagger.
 
 ## Notas
 
-- **Horas de los vuelos:** se escriben en la hora local de cada aeropuerto, como salen en el tiquete.
-  Para calcular cuándo vence una tarea se convierten a hora de Colombia con la zona horaria del aeropuerto.
 - **Sin permisos:** como no hay token, cualquier petición puede usar cualquier endpoint
   (igual que en el ejemplo del instructor). El rol es un dato del usuario; todavía no restringe nada.
+- **Lo que quedó por fuera a propósito:** pasajeros, abonos, proveedores y el detalle de los vuelos.
+  El proyecto se redujo a login, registro y dos funcionalidades para la entrega.
 - **Git:** control local con Conventional Commits. No se sube a GitHub.

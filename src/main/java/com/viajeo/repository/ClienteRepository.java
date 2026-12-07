@@ -54,13 +54,6 @@ public class ClienteRepository {
         }
     }
 
-    @Transactional
-    public List<Cliente> buscar(String texto) {
-        Query query = entityManager.createNativeQuery("SELECT * FROM clientes WHERE nombres LIKE :texto OR apellidos LIKE :texto OR telefono LIKE :texto ORDER BY apellidos", Cliente.class);
-        query.setParameter("texto", texto);
-        return query.getResultList();
-    }
-
     // merge actualiza la fila que tiene el mismo id del objeto
     @Transactional
     public Cliente update(Cliente cliente) {

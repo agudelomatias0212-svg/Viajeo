@@ -16,28 +16,20 @@ public class Tarea {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Integer id;
 
-    @Column(nullable = false)
-    private String titulo;
-
-    private String descripcion;
-
-    @Column(nullable = false)
-    private String origen = "MANUAL";
-
-    @Column(name = "regla_id")
-    private Integer idRegla;
-
-    @Column(name = "clave_origen", unique = true)
-    private String claveOrigen;
-
-    @Column(name = "viaje_id")
+    @Column(name = "viaje_id", nullable = false)
     private Integer idViaje;
 
-    @Column(name = "cliente_id")
-    private Integer idCliente;
+    @Column(name = "servicio_id", nullable = false)
+    private Integer idServicio;
 
     @Column(name = "responsable_id", nullable = false)
     private Integer idResponsable;
+
+    @Column(nullable = false)
+    private String tipo;
+
+    @Column(nullable = false)
+    private String titulo;
 
     @Column(name = "vence_en", nullable = false)
     private LocalDateTime venceEn;
@@ -50,9 +42,6 @@ public class Tarea {
 
     @Column(name = "completada_en")
     private LocalDateTime completadaEn;
-
-    @Column(name = "medio_entrega")
-    private String medioEntrega;
 
     @Column(name = "fecha_creacion")
     private LocalDateTime fechaCreacion;
@@ -67,36 +56,24 @@ public class Tarea {
         return id;
     }
 
-    public String getTitulo() {
-        return titulo;
-    }
-
-    public String getDescripcion() {
-        return descripcion;
-    }
-
-    public String getOrigen() {
-        return origen;
-    }
-
-    public Integer getIdRegla() {
-        return idRegla;
-    }
-
-    public String getClaveOrigen() {
-        return claveOrigen;
-    }
-
     public Integer getIdViaje() {
         return idViaje;
     }
 
-    public Integer getIdCliente() {
-        return idCliente;
+    public Integer getIdServicio() {
+        return idServicio;
     }
 
     public Integer getIdResponsable() {
         return idResponsable;
+    }
+
+    public String getTipo() {
+        return tipo;
+    }
+
+    public String getTitulo() {
+        return titulo;
     }
 
     public LocalDateTime getVenceEn() {
@@ -115,10 +92,6 @@ public class Tarea {
         return completadaEn;
     }
 
-    public String getMedioEntrega() {
-        return medioEntrega;
-    }
-
     public LocalDateTime getFechaCreacion() {
         return fechaCreacion;
     }
@@ -129,36 +102,24 @@ public class Tarea {
         this.id = id;
     }
 
-    public void setTitulo(String titulo) {
-        this.titulo = titulo;
-    }
-
-    public void setDescripcion(String descripcion) {
-        this.descripcion = descripcion;
-    }
-
-    public void setOrigen(String origen) {
-        this.origen = origen;
-    }
-
-    public void setIdRegla(Integer idRegla) {
-        this.idRegla = idRegla;
-    }
-
-    public void setClaveOrigen(String claveOrigen) {
-        this.claveOrigen = claveOrigen;
-    }
-
     public void setIdViaje(Integer idViaje) {
         this.idViaje = idViaje;
     }
 
-    public void setIdCliente(Integer idCliente) {
-        this.idCliente = idCliente;
+    public void setIdServicio(Integer idServicio) {
+        this.idServicio = idServicio;
     }
 
     public void setIdResponsable(Integer idResponsable) {
         this.idResponsable = idResponsable;
+    }
+
+    public void setTipo(String tipo) {
+        this.tipo = tipo;
+    }
+
+    public void setTitulo(String titulo) {
+        this.titulo = titulo;
     }
 
     public void setVenceEn(LocalDateTime venceEn) {
@@ -175,10 +136,6 @@ public class Tarea {
 
     public void setCompletadaEn(LocalDateTime completadaEn) {
         this.completadaEn = completadaEn;
-    }
-
-    public void setMedioEntrega(String medioEntrega) {
-        this.medioEntrega = medioEntrega;
     }
 
     public void setFechaCreacion(LocalDateTime fechaCreacion) {

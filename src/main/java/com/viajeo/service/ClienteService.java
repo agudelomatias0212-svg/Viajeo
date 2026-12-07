@@ -1,5 +1,6 @@
 package com.viajeo.service;
 
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 
@@ -27,17 +28,12 @@ public class ClienteService {
             throw new IllegalArgumentException("Ya existe un cliente con ese teléfono");
         }
         cliente.setId(null);
-        cliente.setFechaCreacion(Utilidades.ahora());
+        cliente.setFechaCreacion(LocalDateTime.now());
         return clienteRepository.create(cliente);
     }
 
     public List<Cliente> getAll() {
         return clienteRepository.findAll();
-    }
-
-    // Busca por nombres, apellidos o teléfono.
-    public List<Cliente> buscar(String texto) {
-        return clienteRepository.buscar("%" + texto.trim() + "%");
     }
 
     public Optional<Cliente> getById(Integer id) {
@@ -59,6 +55,7 @@ public class ClienteService {
         return Optional.of(clienteRepository.update(cliente));
     }
 
+    // Un cliente con viajes no se puede eliminar.
     public boolean delete(Integer id) {
         if (!viajeRepository.findByIdCliente(id).isEmpty()) {
             throw new IllegalArgumentException("El cliente tiene viajes y no se puede eliminar");
@@ -67,9 +64,15 @@ public class ClienteService {
     }
 
     private void validar(Cliente cliente) {
-        Utilidades.requerido(cliente.getNombres(), "nombres");
-        Utilidades.requerido(cliente.getApellidos(), "apellidos");
-        Utilidades.requerido(cliente.getTelefono(), "telefono");
+        if (cliente.getNombres() == null || cliente.getNombres().isBlank()) {
+            throw new IllegalArgumentException("Falta el campo nombres");
+        }
+        if (cliente.getApellidos() == null || cliente.getApellidos().isBlank()) {
+            throw new IllegalArgumentException("Falta el campo apellidos");
+        }
+        if (cliente.getTelefono() == null || cliente.getTelefono().isBlank()) {
+            throw new IllegalArgumentException("Falta el campo telefono");
+        }
         cliente.setTelefono(cliente.getTelefono().replace(" ", ""));
     }
 }

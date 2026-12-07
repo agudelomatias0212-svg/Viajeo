@@ -43,18 +43,6 @@ public class TareaRepository {
     }
 
     @Transactional
-    public Optional<Tarea> findByClaveOrigen(String claveOrigen) {
-        Query query = entityManager.createNativeQuery("SELECT * FROM tareas WHERE clave_origen = :claveOrigen", Tarea.class);
-        query.setParameter("claveOrigen", claveOrigen);
-        try {
-            Tarea tarea = (Tarea) query.getSingleResult();
-            return Optional.of(tarea);
-        } catch (Exception e) {
-            return Optional.empty();
-        }
-    }
-
-    @Transactional
     public List<Tarea> findByIdViaje(Integer idViaje) {
         Query query = entityManager.createNativeQuery("SELECT * FROM tareas WHERE viaje_id = :idViaje ORDER BY vence_en", Tarea.class);
         query.setParameter("idViaje", idViaje);

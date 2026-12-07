@@ -68,7 +68,7 @@ public class ViajeController {
         }
     }
 
-    // Resumen calculado: total, abonado, saldo, ganancia, fechas y estado
+    // Resumen calculado: cantidad de servicios, total, costo y ganancia
     @GetMapping("/{id}/resumen")
     public ResponseEntity<?> resumen(@PathVariable Integer id) {
         try {

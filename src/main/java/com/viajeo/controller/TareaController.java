@@ -54,6 +54,12 @@ public class TareaController {
         return tareaService.listar(vista, estado, sesion.usuarioId());
     }
 
+    @GetMapping("/viajes/{id}/tareas")
+    @Operation(summary = "Tareas de un viaje (en cualquier estado)")
+    public List<TareaResponse> delViaje(@PathVariable Long id) {
+        return tareaService.delViaje(id);
+    }
+
     @GetMapping("/tareas/hoy")
     @Operation(summary = "Mis tareas de hoy y mis vencidas")
     public List<TareaResponse> hoy() {

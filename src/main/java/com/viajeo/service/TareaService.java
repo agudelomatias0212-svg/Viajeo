@@ -64,6 +64,13 @@ public class TareaService {
         return responder(tareas);
     }
 
+    /** Todas las tareas de un viaje, en cualquier estado. */
+    @Transactional(readOnly = true)
+    public List<TareaResponse> delViaje(Long viajeId) {
+        viajeService.buscar(viajeId);
+        return responder(tareaRepo.findByViajeIdOrderByVenceEnAsc(viajeId));
+    }
+
     /** Mis pendientes que vencen hoy (hora de Bogotá) más todas mis vencidas. */
     @Transactional(readOnly = true)
     public List<TareaResponse> hoy(Long usuarioId) {

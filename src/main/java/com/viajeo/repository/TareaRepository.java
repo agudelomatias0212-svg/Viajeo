@@ -24,6 +24,8 @@ public interface TareaRepository extends JpaRepository<Tarea, Long> {
 
     List<Tarea> findByResponsableIdAndEstadoAndVenceEnBeforeOrderByVenceEnAsc(Long responsableId, EstadoTarea estado, Instant limite);
 
+    List<Tarea> findByViajeIdOrderByVenceEnAsc(Long viajeId);
+
     List<Tarea> findByViajeIdAndEstado(Long viajeId, EstadoTarea estado);
 
     List<Tarea> findByViajeIdAndOrigenAndEstado(Long viajeId, OrigenTarea origen, EstadoTarea estado);

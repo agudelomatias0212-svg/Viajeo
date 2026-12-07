@@ -1,32 +1,84 @@
 package com.viajeo.repository;
 
-import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 
-import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.stereotype.Repository;
 
 import com.viajeo.models.Tarea;
-import com.viajeo.models.enums.EstadoTarea;
-import com.viajeo.models.enums.OrigenTarea;
 
-public interface TareaRepository extends JpaRepository<Tarea, Long> {
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.PersistenceContext;
+import jakarta.persistence.Query;
+import jakarta.transaction.Transactional;
 
-    /** Clave única de las automáticas (idempotencia del motor). */
-    Optional<Tarea> findByClaveOrigen(String claveOrigen);
+@Repository
+public class TareaRepository {
 
-    List<Tarea> findByResponsableIdAndEstadoOrderByVenceEnAsc(Long responsableId, EstadoTarea estado);
+    @PersistenceContext
+    private EntityManager entityManager;
 
-    List<Tarea> findByEstadoOrderByVenceEnAsc(EstadoTarea estado);
+    @Transactional
+    public Tarea create(Tarea tarea) {
+        entityManager.persist(tarea);
+        return tarea;
+    }
 
-    /** Pendientes que vencen antes de un instante (vencidas o próximas). */
-    List<Tarea> findByEstadoAndVenceEnBeforeOrderByVenceEnAsc(EstadoTarea estado, Instant limite);
+    @Transactional
+    public List<Tarea> findAll() {
+        Query query = entityManager.createNativeQuery("SELECT * FROM tareas ORDER BY id", Tarea.class);
+        return query.getResultList();
+    }
 
-    List<Tarea> findByResponsableIdAndEstadoAndVenceEnBeforeOrderByVenceEnAsc(Long responsableId, EstadoTarea estado, Instant limite);
+    @Transactional
+    public Optional<Tarea> findById(Integer id) {
+        Query query = entityManager.createNativeQuery("SELECT * FROM tareas WHERE id = :id", Tarea.class);
+        query.setParameter("id", id);
+        try {
+            Tarea tarea = (Tarea) query.getSingleResult();
+            return Optional.of(tarea);
+        } catch (Exception e) {
+            return Optional.empty();
+        }
+    }
 
-    List<Tarea> findByViajeIdOrderByVenceEnAsc(Long viajeId);
+    @Transactional
+    public Optional<Tarea> findByClaveOrigen(String claveOrigen) {
+        Query query = entityManager.createNativeQuery("SELECT * FROM tareas WHERE clave_origen = :claveOrigen", Tarea.class);
+        query.setParameter("claveOrigen", claveOrigen);
+        try {
+            Tarea tarea = (Tarea) query.getSingleResult();
+            return Optional.of(tarea);
+        } catch (Exception e) {
+            return Optional.empty();
+        }
+    }
 
-    List<Tarea> findByViajeIdAndEstado(Long viajeId, EstadoTarea estado);
+    @Transactional
+    public List<Tarea> findByIdViaje(Integer idViaje) {
+        Query query = entityManager.createNativeQuery("SELECT * FROM tareas WHERE viaje_id = :idViaje ORDER BY vence_en", Tarea.class);
+        query.setParameter("idViaje", idViaje);
+        return query.getResultList();
+    }
 
-    List<Tarea> findByViajeIdAndOrigenAndEstado(Long viajeId, OrigenTarea origen, EstadoTarea estado);
+    @Transactional
+    public List<Tarea> findByEstado(String estado) {
+        Query query = entityManager.createNativeQuery("SELECT * FROM tareas WHERE estado = :estado ORDER BY vence_en", Tarea.class);
+        query.setParameter("estado", estado);
+        return query.getResultList();
+    }
+
+    // merge actualiza la fila que tiene el mismo id del objeto
+    @Transactional
+    public Tarea update(Tarea tarea) {
+        return entityManager.merge(tarea);
+    }
+
+    @Transactional
+    public boolean delete(Integer id) {
+        Query query = entityManager.createNativeQuery("DELETE FROM tareas WHERE id = :id");
+        query.setParameter("id", id);
+        int deleted = query.executeUpdate();
+        return deleted > 0;
+    }
 }

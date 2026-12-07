@@ -1,141 +1,187 @@
 package com.viajeo.models;
 
-import java.time.Instant;
-
-import com.viajeo.models.enums.EstadoTarea;
-import com.viajeo.models.enums.MedioEntrega;
-import com.viajeo.models.enums.OrigenTarea;
+import java.time.LocalDateTime;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
-import jakarta.persistence.EnumType;
-import jakarta.persistence.Enumerated;
-import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
-import jakarta.persistence.JoinColumn;
-import jakarta.persistence.ManyToOne;
-import jakarta.persistence.PrePersist;
 import jakarta.persistence.Table;
 
-/**
- * Algo que alguien de la agencia debe hacer antes de una fecha.
- * Las automáticas las crea el motor de tareas; su tipo se obtiene de la regla.
- */
 @Entity
 @Table(name = "tareas")
 public class Tarea {
-
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
-    private Long id;
+    private Integer id;
 
-    @Column(nullable = false, length = 150)
+    @Column(nullable = false)
     private String titulo;
 
-    @Column(columnDefinition = "TEXT")
     private String descripcion;
 
-    @Enumerated(EnumType.STRING)
     @Column(nullable = false)
-    private OrigenTarea origen;
+    private String origen = "MANUAL";
 
-    /** Solo en automáticas. */
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "regla_id")
-    private ReglaTarea regla;
+    @Column(name = "regla_id")
+    private Integer idRegla;
 
-    /** Solo en automáticas. Ej.: CHECKIN:TRAYECTO:12. Evita duplicados (RN10). */
-    @Column(name = "clave_origen", unique = true, length = 60)
+    @Column(name = "clave_origen", unique = true)
     private String claveOrigen;
 
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "viaje_id")
-    private Viaje viaje;
+    @Column(name = "viaje_id")
+    private Integer idViaje;
 
-    /** Solo si la tarea es de un cliente y NO de un viaje. */
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "cliente_id")
-    private Cliente cliente;
+    @Column(name = "cliente_id")
+    private Integer idCliente;
 
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "responsable_id", nullable = false)
-    private Usuario responsable;
+    @Column(name = "responsable_id", nullable = false)
+    private Integer idResponsable;
 
     @Column(name = "vence_en", nullable = false)
-    private Instant venceEn;
+    private LocalDateTime venceEn;
 
-    @Enumerated(EnumType.STRING)
     @Column(nullable = false)
-    private EstadoTarea estado = EstadoTarea.PENDIENTE;
+    private String estado = "PENDIENTE";
 
-    @ManyToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "completada_por")
-    private Usuario completadaPor;
+    @Column(name = "completada_por")
+    private Integer completadaPor;
 
     @Column(name = "completada_en")
-    private Instant completadaEn;
+    private LocalDateTime completadaEn;
 
-    /** Solo para ENTREGAR_PAQUETE. */
-    @Enumerated(EnumType.STRING)
     @Column(name = "medio_entrega")
-    private MedioEntrega medioEntrega;
+    private String medioEntrega;
 
-    @Column(name = "fecha_creacion", nullable = false, updatable = false)
-    private Instant fechaCreacion;
+    @Column(name = "fecha_creacion")
+    private LocalDateTime fechaCreacion;
 
-    @PrePersist
-    void alCrear() {
-        if (fechaCreacion == null) {
-            fechaCreacion = Instant.now();
-        }
-    }
-
+    // Constructor por defecto (necesario para JPA y Jackson)
     public Tarea() {
     }
 
-    public Long getId() { return id; }
-    public void setId(Long id) { this.id = id; }
+    // --- Getters ---
 
-    public String getTitulo() { return titulo; }
-    public void setTitulo(String titulo) { this.titulo = titulo; }
+    public Integer getId() {
+        return id;
+    }
 
-    public String getDescripcion() { return descripcion; }
-    public void setDescripcion(String descripcion) { this.descripcion = descripcion; }
+    public String getTitulo() {
+        return titulo;
+    }
 
-    public OrigenTarea getOrigen() { return origen; }
-    public void setOrigen(OrigenTarea origen) { this.origen = origen; }
+    public String getDescripcion() {
+        return descripcion;
+    }
 
-    public ReglaTarea getRegla() { return regla; }
-    public void setRegla(ReglaTarea regla) { this.regla = regla; }
+    public String getOrigen() {
+        return origen;
+    }
 
-    public String getClaveOrigen() { return claveOrigen; }
-    public void setClaveOrigen(String claveOrigen) { this.claveOrigen = claveOrigen; }
+    public Integer getIdRegla() {
+        return idRegla;
+    }
 
-    public Viaje getViaje() { return viaje; }
-    public void setViaje(Viaje viaje) { this.viaje = viaje; }
+    public String getClaveOrigen() {
+        return claveOrigen;
+    }
 
-    public Cliente getCliente() { return cliente; }
-    public void setCliente(Cliente cliente) { this.cliente = cliente; }
+    public Integer getIdViaje() {
+        return idViaje;
+    }
 
-    public Usuario getResponsable() { return responsable; }
-    public void setResponsable(Usuario responsable) { this.responsable = responsable; }
+    public Integer getIdCliente() {
+        return idCliente;
+    }
 
-    public Instant getVenceEn() { return venceEn; }
-    public void setVenceEn(Instant venceEn) { this.venceEn = venceEn; }
+    public Integer getIdResponsable() {
+        return idResponsable;
+    }
 
-    public EstadoTarea getEstado() { return estado; }
-    public void setEstado(EstadoTarea estado) { this.estado = estado; }
+    public LocalDateTime getVenceEn() {
+        return venceEn;
+    }
 
-    public Usuario getCompletadaPor() { return completadaPor; }
-    public void setCompletadaPor(Usuario completadaPor) { this.completadaPor = completadaPor; }
+    public String getEstado() {
+        return estado;
+    }
 
-    public Instant getCompletadaEn() { return completadaEn; }
-    public void setCompletadaEn(Instant completadaEn) { this.completadaEn = completadaEn; }
+    public Integer getCompletadaPor() {
+        return completadaPor;
+    }
 
-    public MedioEntrega getMedioEntrega() { return medioEntrega; }
-    public void setMedioEntrega(MedioEntrega medioEntrega) { this.medioEntrega = medioEntrega; }
+    public LocalDateTime getCompletadaEn() {
+        return completadaEn;
+    }
 
-    public Instant getFechaCreacion() { return fechaCreacion; }
+    public String getMedioEntrega() {
+        return medioEntrega;
+    }
+
+    public LocalDateTime getFechaCreacion() {
+        return fechaCreacion;
+    }
+
+    // --- Setters ---
+
+    public void setId(Integer id) {
+        this.id = id;
+    }
+
+    public void setTitulo(String titulo) {
+        this.titulo = titulo;
+    }
+
+    public void setDescripcion(String descripcion) {
+        this.descripcion = descripcion;
+    }
+
+    public void setOrigen(String origen) {
+        this.origen = origen;
+    }
+
+    public void setIdRegla(Integer idRegla) {
+        this.idRegla = idRegla;
+    }
+
+    public void setClaveOrigen(String claveOrigen) {
+        this.claveOrigen = claveOrigen;
+    }
+
+    public void setIdViaje(Integer idViaje) {
+        this.idViaje = idViaje;
+    }
+
+    public void setIdCliente(Integer idCliente) {
+        this.idCliente = idCliente;
+    }
+
+    public void setIdResponsable(Integer idResponsable) {
+        this.idResponsable = idResponsable;
+    }
+
+    public void setVenceEn(LocalDateTime venceEn) {
+        this.venceEn = venceEn;
+    }
+
+    public void setEstado(String estado) {
+        this.estado = estado;
+    }
+
+    public void setCompletadaPor(Integer completadaPor) {
+        this.completadaPor = completadaPor;
+    }
+
+    public void setCompletadaEn(LocalDateTime completadaEn) {
+        this.completadaEn = completadaEn;
+    }
+
+    public void setMedioEntrega(String medioEntrega) {
+        this.medioEntrega = medioEntrega;
+    }
+
+    public void setFechaCreacion(LocalDateTime fechaCreacion) {
+        this.fechaCreacion = fechaCreacion;
+    }
 }

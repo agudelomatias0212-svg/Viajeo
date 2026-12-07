@@ -1,318 +1,306 @@
 package com.viajeo.service;
 
-import java.time.Instant;
-import java.time.ZoneId;
-import java.util.ArrayList;
+import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Optional;
 
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 
-import com.viajeo.controller.ServicioDto.SegmentoRequest;
-import com.viajeo.controller.ServicioDto.ServicioRequest;
-import com.viajeo.controller.ServicioDto.ServicioResponse;
-import com.viajeo.controller.ServicioDto.TrayectoRequest;
-import com.viajeo.controller.ServicioDto.TrayectoResponse;
-import com.viajeo.models.Aerolinea;
-import com.viajeo.models.Aeropuerto;
-import com.viajeo.models.Proveedor;
 import com.viajeo.models.SegmentoVuelo;
 import com.viajeo.models.Servicio;
 import com.viajeo.models.Trayecto;
-import com.viajeo.models.Usuario;
 import com.viajeo.models.Viaje;
-import com.viajeo.models.enums.EstadoViaje;
-import com.viajeo.models.enums.TipoServicio;
-import com.viajeo.models.enums.TipoTrayecto;
 import com.viajeo.repository.AerolineaRepository;
 import com.viajeo.repository.AeropuertoRepository;
 import com.viajeo.repository.ProveedorRepository;
+import com.viajeo.repository.SegmentoVueloRepository;
 import com.viajeo.repository.ServicioRepository;
 import com.viajeo.repository.TrayectoRepository;
+import com.viajeo.repository.ViajeRepository;
 
-/**
- * Servicios de un viaje y, para los vuelos, sus trayectos y segmentos.
- * Regla común: no se modifica un viaje cancelado, y después de cada cambio
- * se revisa el viaje y se ejecuta el motor de tareas.
- */
+// Servicios de un viaje (vuelo, hotel, traslado, seguro...). Un vuelo se divide en trayectos
+// (ida, regreso) y cada trayecto en segmentos (un segmento por cada avión que se toma).
 @Service
 public class ServicioService {
+    private static final List<String> TIPOS_SERVICIO = List.of("VUELO", "HOTEL", "TRASLADO", "SEGURO", "ACTIVIDAD", "OTRO");
+    private static final List<String> TIPOS_TRAYECTO = List.of("IDA", "REGRESO", "TRAMO");
 
-    private final ServicioRepository servicioRepo;
-    private final TrayectoRepository trayectoRepo;
-    private final ProveedorRepository proveedorRepo;
-    private final AerolineaRepository aerolineaRepo;
-    private final AeropuertoRepository aeropuertoRepo;
-    private final ViajeService viajeService;
-    private final UsuarioService usuarioService;
-    private final ReglasViajeService reglas;
+    private final ServicioRepository servicioRepository;
+    private final TrayectoRepository trayectoRepository;
+    private final SegmentoVueloRepository segmentoRepository;
+    private final ViajeRepository viajeRepository;
+    private final ProveedorRepository proveedorRepository;
+    private final AerolineaRepository aerolineaRepository;
+    private final AeropuertoRepository aeropuertoRepository;
+    private final CalculoViajeService calculoViajeService;
+    private final ReglasViajeService reglasViajeService;
+    private final MotorTareasService motorTareasService;
 
-    public ServicioService(ServicioRepository servicioRepo, TrayectoRepository trayectoRepo,
-            ProveedorRepository proveedorRepo, AerolineaRepository aerolineaRepo, AeropuertoRepository aeropuertoRepo,
-            ViajeService viajeService, UsuarioService usuarioService, ReglasViajeService reglas) {
-        this.servicioRepo = servicioRepo;
-        this.trayectoRepo = trayectoRepo;
-        this.proveedorRepo = proveedorRepo;
-        this.aerolineaRepo = aerolineaRepo;
-        this.aeropuertoRepo = aeropuertoRepo;
-        this.viajeService = viajeService;
-        this.usuarioService = usuarioService;
-        this.reglas = reglas;
+    @Autowired
+    public ServicioService(ServicioRepository servicioRepository, TrayectoRepository trayectoRepository,
+            SegmentoVueloRepository segmentoRepository, ViajeRepository viajeRepository,
+            ProveedorRepository proveedorRepository, AerolineaRepository aerolineaRepository,
+            AeropuertoRepository aeropuertoRepository, CalculoViajeService calculoViajeService,
+            ReglasViajeService reglasViajeService, MotorTareasService motorTareasService) {
+        this.servicioRepository = servicioRepository;
+        this.trayectoRepository = trayectoRepository;
+        this.segmentoRepository = segmentoRepository;
+        this.viajeRepository = viajeRepository;
+        this.proveedorRepository = proveedorRepository;
+        this.aerolineaRepository = aerolineaRepository;
+        this.aeropuertoRepository = aeropuertoRepository;
+        this.calculoViajeService = calculoViajeService;
+        this.reglasViajeService = reglasViajeService;
+        this.motorTareasService = motorTareasService;
     }
 
-    private Servicio buscar(Long id) {
-        return servicioRepo.findById(id).orElseThrow(() -> ApiException.noEncontrado("No existe el servicio " + id));
+    // --- Servicios ---
+
+    public List<Servicio> getByViaje(Integer idViaje) {
+        return servicioRepository.findByIdViaje(idViaje);
     }
 
-    private Trayecto buscarTrayecto(Long id) {
-        return trayectoRepo.findById(id).orElseThrow(() -> ApiException.noEncontrado("No existe el trayecto " + id));
+    public Optional<Servicio> getById(Integer id) {
+        return servicioRepository.findById(id);
     }
 
-    // ---------- Servicios ----------
-
-    @Transactional
-    public ServicioResponse crear(Long viajeId, ServicioRequest req, Long usuarioId) {
-        Viaje viaje = viajeService.buscar(viajeId);
-        reglas.exigirNoCancelado(viaje);
-        Servicio servicio = new Servicio();
-        servicio.setViaje(viaje);
-        aplicar(servicio, req);
-        servicioRepo.save(servicio);
-        viaje.getServicios().add(servicio);
-        reglas.despuesDeCambiar(viaje, usuarioService.buscar(usuarioId));
-        return ServicioResponse.de(servicio);
+    public Servicio create(Integer idViaje, Servicio servicio) {
+        Viaje viaje = viajeEditable(idViaje);
+        servicio.setId(null);
+        servicio.setIdViaje(idViaje);
+        validar(servicio);
+        Servicio guardado = servicioRepository.create(servicio);
+        motorTareasService.sincronizar(viaje, null);
+        return guardado;
     }
 
-    @Transactional
-    public ServicioResponse actualizar(Long id, ServicioRequest req, Long usuarioId) {
-        Servicio servicio = buscar(id);
-        reglas.exigirNoCancelado(servicio.getViaje());
-        aplicar(servicio, req);
-        reglas.despuesDeCambiar(servicio.getViaje(), usuarioService.buscar(usuarioId));
-        return ServicioResponse.de(servicio);
-    }
-
-    /** Registra lo que finalmente se pagó al proveedor (la ganancia pasa de estimada a real). */
-    @Transactional
-    public ServicioResponse registrarCostoReal(Long id, java.math.BigDecimal costoReal) {
-        Servicio servicio = buscar(id);
-        reglas.exigirNoCancelado(servicio.getViaje());
-        servicio.setCostoReal(costoReal);
-        return ServicioResponse.de(servicio);
-    }
-
-    /** Elimina el servicio con sus trayectos. El único seguro de un paquete confirmado no se puede quitar. */
-    @Transactional
-    public void eliminar(Long id, Long usuarioId) {
-        Servicio servicio = buscar(id);
-        Viaje viaje = servicio.getViaje();
-        reglas.exigirNoCancelado(viaje);
-        viaje.getServicios().remove(servicio); // orphanRemoval lo borra de la base
-        reglas.despuesDeCambiar(viaje, usuarioService.buscar(usuarioId));
-    }
-
-    private void aplicar(Servicio servicio, ServicioRequest req) {
-        if (!servicio.getTrayectos().isEmpty() && req.tipo() != TipoServicio.VUELO) {
-            throw ApiException.regla("VUELO_CON_TRAYECTOS", "No se puede cambiar el tipo de un vuelo que ya tiene trayectos");
+    public Optional<Servicio> update(Integer id, Servicio servicio) {
+        Optional<Servicio> optionalActual = servicioRepository.findById(id);
+        if (optionalActual.isEmpty()) {
+            return Optional.empty();
         }
-        List<String> errores = new ArrayList<>();
-        switch (req.tipo()) {
-            case VUELO -> {
-                // Las fechas de un vuelo salen de sus segmentos.
-                servicio.setFechaInicio(null);
-                servicio.setFechaFin(null);
-            }
-            case HOTEL -> {
-                if (req.fechaInicio() == null || req.fechaFin() == null) {
-                    errores.add("Un hotel necesita fecha de inicio y de fin");
-                } else if (!req.fechaFin().isAfter(req.fechaInicio())) {
-                    errores.add("La fecha de fin del hotel debe ser posterior a la de inicio");
+        Servicio actual = optionalActual.get();
+        Viaje viaje = viajeEditable(actual.getIdViaje());
+        // El viaje y el tipo del servicio no se cambian.
+        servicio.setId(id);
+        servicio.setIdViaje(actual.getIdViaje());
+        servicio.setTipo(actual.getTipo());
+        validar(servicio);
+        double saldoNuevo = calculoViajeService.saldo(viaje) - actual.getPrecioCliente() + servicio.getPrecioCliente();
+        if (saldoNuevo < 0) {
+            throw new IllegalArgumentException("El total del viaje quedaría por debajo de lo que el cliente ya abonó");
+        }
+        Servicio guardado = servicioRepository.update(servicio);
+        motorTareasService.sincronizar(viaje, null);
+        return Optional.of(guardado);
+    }
+
+    public boolean delete(Integer id) {
+        Optional<Servicio> optionalActual = servicioRepository.findById(id);
+        if (optionalActual.isEmpty()) {
+            return false;
+        }
+        Servicio actual = optionalActual.get();
+        Viaje viaje = viajeEditable(actual.getIdViaje());
+        if (calculoViajeService.saldo(viaje) - actual.getPrecioCliente() < 0) {
+            throw new IllegalArgumentException("El total del viaje quedaría por debajo de lo que el cliente ya abonó");
+        }
+        // Un viaje confirmado no puede quedar sin servicios, ni un paquete sin seguro.
+        if (viaje.getEstado().equals("CONFIRMADO")) {
+            int servicios = 0;
+            int seguros = 0;
+            for (Servicio otro : servicioRepository.findByIdViaje(viaje.getId())) {
+                servicios = servicios + 1;
+                if (otro.getTipo().equals("SEGURO")) {
+                    seguros = seguros + 1;
                 }
             }
-            case TRASLADO -> {
-                if (req.fechaInicio() == null) {
-                    errores.add("Un traslado necesita fecha de inicio");
-                }
+            if (servicios == 1) {
+                throw new IllegalArgumentException("Un viaje confirmado no puede quedar sin servicios");
             }
-            default -> {
+            if (actual.getTipo().equals("SEGURO") && seguros == 1 && reglasViajeService.llevaPaquete(viaje)) {
+                throw new IllegalArgumentException("Un paquete o plan turístico confirmado debe conservar el seguro");
             }
         }
-        if (req.tipo() != TipoServicio.VUELO) {
-            if (req.fechaInicio() != null && req.fechaFin() != null && req.fechaFin().isBefore(req.fechaInicio())) {
-                errores.add("La fecha de fin no puede ser anterior a la de inicio");
+        // Primero se borra lo que depende del servicio: segmentos y trayectos.
+        for (Trayecto trayecto : trayectoRepository.findByIdServicio(id)) {
+            for (SegmentoVuelo segmento : segmentoRepository.findByIdTrayecto(trayecto.getId())) {
+                segmentoRepository.delete(segmento.getId());
             }
-            servicio.setFechaInicio(req.fechaInicio());
-            servicio.setFechaFin(req.fechaFin());
+            trayectoRepository.delete(trayecto.getId());
         }
-        if (!errores.isEmpty()) {
-            throw ApiException.regla("FECHAS_INVALIDAS", "Las fechas del servicio no son válidas", errores);
-        }
-        if (req.proveedorId() == null) {
-            servicio.setProveedor(null);
-        } else {
-            Proveedor proveedor = proveedorRepo.findById(req.proveedorId())
-                    .orElseThrow(() -> ApiException.noEncontrado("No existe el proveedor " + req.proveedorId()));
-            boolean yaLoTenia = servicio.getProveedor() != null && servicio.getProveedor().getId().equals(proveedor.getId());
-            if (!proveedor.isActivo() && !yaLoTenia) {
-                throw ApiException.regla("PROVEEDOR_INACTIVO", "El proveedor " + proveedor.getNombre() + " está inactivo");
-            }
-            servicio.setProveedor(proveedor);
-        }
-        servicio.setTipo(req.tipo());
-        servicio.setDescripcion(req.descripcion().trim());
-        servicio.setCodigoReserva(Textos.limpiar(req.codigoReserva()));
-        servicio.setPrecioCliente(req.precioCliente());
-        servicio.setCostoCotizado(req.costoCotizado());
-        servicio.setCostoReal(req.costoReal());
+        servicioRepository.delete(id);
+        motorTareasService.sincronizar(viaje, null);
+        return true;
     }
 
-    // ---------- Trayectos y segmentos ----------
+    // --- Trayectos (solo en servicios de tipo VUELO) ---
 
-    /** Crea un trayecto con todos sus segmentos en una sola llamada, como aparece en el tiquete. */
-    @Transactional
-    public TrayectoResponse crearTrayecto(Long servicioId, TrayectoRequest req, Long usuarioId) {
-        Servicio servicio = buscar(servicioId);
-        Viaje viaje = servicio.getViaje();
-        reglas.exigirNoCancelado(viaje);
-        if (servicio.getTipo() != TipoServicio.VUELO) {
-            throw ApiException.regla("SERVICIO_NO_ES_VUELO", "Solo los servicios de tipo VUELO tienen trayectos");
-        }
-        exigirTipoDisponible(viaje, req.tipo(), null);
-
-        int orden = req.orden() != null ? req.orden()
-                : servicio.getTrayectos().stream().mapToInt(Trayecto::getOrden).max().orElse(0) + 1;
-        exigirOrdenLibre(servicio, orden, null);
-
-        Trayecto trayecto = new Trayecto();
-        trayecto.setServicio(servicio);
-        trayecto.setTipo(req.tipo());
-        trayecto.setOrden(orden);
-        trayecto.getSegmentos().addAll(armarSegmentos(trayecto, req.segmentos()));
-        trayectoRepo.save(trayecto);
-        servicio.getTrayectos().add(trayecto);
-
-        reglas.despuesDeCambiar(viaje, usuarioService.buscar(usuarioId));
-        return TrayectoResponse.de(trayecto);
+    public List<Trayecto> getTrayectos(Integer idServicio) {
+        return trayectoRepository.findByIdServicio(idServicio);
     }
 
-    /** Reemplaza los segmentos del trayecto con las mismas validaciones de la creación. */
-    @Transactional
-    public TrayectoResponse actualizarTrayecto(Long id, TrayectoRequest req, Long usuarioId) {
-        Trayecto trayecto = buscarTrayecto(id);
-        Viaje viaje = trayecto.getServicio().getViaje();
-        reglas.exigirNoCancelado(viaje);
-        exigirTipoDisponible(viaje, req.tipo(), trayecto);
-        if (req.orden() != null) {
-            exigirOrdenLibre(trayecto.getServicio(), req.orden(), trayecto);
-            trayecto.setOrden(req.orden());
+    public Trayecto createTrayecto(Integer idServicio, Trayecto trayecto) {
+        Servicio servicio = buscarServicio(idServicio);
+        viajeEditable(servicio.getIdViaje());
+        if (!servicio.getTipo().equals("VUELO")) {
+            throw new IllegalArgumentException("Solo los servicios de tipo VUELO tienen trayectos");
         }
-        List<SegmentoVuelo> nuevos = armarSegmentos(trayecto, req.segmentos());
-        // Primero se borran los segmentos anteriores (flush) y luego se insertan los nuevos,
-        // para no chocar con la restricción única (trayecto_id, orden).
-        trayecto.getSegmentos().clear();
-        trayectoRepo.saveAndFlush(trayecto);
-        trayecto.setTipo(req.tipo());
-        trayecto.getSegmentos().addAll(nuevos);
-        trayectoRepo.saveAndFlush(trayecto);
-
-        reglas.despuesDeCambiar(viaje, usuarioService.buscar(usuarioId));
-        return TrayectoResponse.de(trayecto);
+        Utilidades.opcion(trayecto.getTipo(), "tipo", TIPOS_TRAYECTO);
+        trayecto.setId(null);
+        trayecto.setIdServicio(idServicio);
+        trayecto.setOrden(trayectoRepository.findByIdServicio(idServicio).size() + 1);
+        return trayectoRepository.create(trayecto);
     }
 
-    @Transactional
-    public void eliminarTrayecto(Long id, Long usuarioId) {
-        Trayecto trayecto = buscarTrayecto(id);
-        Servicio servicio = trayecto.getServicio();
-        Viaje viaje = servicio.getViaje();
-        reglas.exigirNoCancelado(viaje);
-        if (viaje.getEstado() == EstadoViaje.CONFIRMADO && servicio.getTrayectos().size() <= 1) {
-            throw ApiException.regla("VUELO_SIN_TRAYECTOS",
-                    "Un vuelo de un viaje confirmado debe conservar al menos un trayecto (edítalo en lugar de eliminarlo)");
+    public boolean deleteTrayecto(Integer id) {
+        Optional<Trayecto> optionalTrayecto = trayectoRepository.findById(id);
+        if (optionalTrayecto.isEmpty()) {
+            return false;
         }
-        servicio.getTrayectos().remove(trayecto); // orphanRemoval lo borra con sus segmentos
-        reglas.despuesDeCambiar(viaje, usuarioService.buscar(usuarioId));
+        Servicio servicio = buscarServicio(optionalTrayecto.get().getIdServicio());
+        Viaje viaje = viajeEditable(servicio.getIdViaje());
+        for (SegmentoVuelo segmento : segmentoRepository.findByIdTrayecto(id)) {
+            segmentoRepository.delete(segmento.getId());
+        }
+        trayectoRepository.delete(id);
+        motorTareasService.sincronizar(viaje, null);
+        return true;
     }
 
-    /** El viaje tiene como máximo un trayecto IDA y uno REGRESO (TRAMO puede haber varios). */
-    private void exigirTipoDisponible(Viaje viaje, TipoTrayecto tipo, Trayecto actual) {
-        if (tipo == TipoTrayecto.TRAMO) {
-            return;
+    // --- Segmentos de vuelo ---
+
+    public List<SegmentoVuelo> getSegmentos(Integer idTrayecto) {
+        return segmentoRepository.findByIdTrayecto(idTrayecto);
+    }
+
+    // Las horas de salida y llegada se escriben en la hora local de cada aeropuerto, como salen en el tiquete.
+    public SegmentoVuelo createSegmento(Integer idTrayecto, SegmentoVuelo segmento) {
+        Viaje viaje = viajeDelTrayecto(idTrayecto);
+        segmento.setId(null);
+        segmento.setIdTrayecto(idTrayecto);
+        validarSegmento(segmento);
+        // Una conexión sale del aeropuerto donde aterrizó el vuelo anterior, y después de que aterrizó.
+        List<SegmentoVuelo> anteriores = segmentoRepository.findByIdTrayecto(idTrayecto);
+        if (!anteriores.isEmpty()) {
+            SegmentoVuelo anterior = anteriores.get(anteriores.size() - 1);
+            if (!anterior.getDestino().equals(segmento.getOrigen())) {
+                throw new IllegalArgumentException("La conexión debe salir de " + anterior.getDestino()
+                        + ", donde termina el vuelo anterior");
+            }
+            LocalDateTime llegadaAnterior = calculoViajeService.enHoraDeColombia(anterior.getLlegada(), anterior.getDestino());
+            LocalDateTime salida = calculoViajeService.enHoraDeColombia(segmento.getSalida(), segmento.getOrigen());
+            if (salida.isBefore(llegadaAnterior)) {
+                throw new IllegalArgumentException("La conexión sale antes de que llegue el vuelo anterior");
+            }
         }
-        boolean yaExiste = viaje.getServicios().stream()
-                .flatMap(s -> s.getTrayectos().stream())
-                .anyMatch(t -> t.getTipo() == tipo && t != actual);
-        if (yaExiste) {
-            throw ApiException.regla("TRAYECTO_REPETIDO", "El viaje ya tiene un trayecto de " + tipo);
+        segmento.setOrden(anteriores.size() + 1);
+        SegmentoVuelo guardado = segmentoRepository.create(segmento);
+        motorTareasService.sincronizar(viaje, null);
+        return guardado;
+    }
+
+    // Sirve para cambiar la fecha, la hora o el número de un vuelo ya registrado.
+    public Optional<SegmentoVuelo> updateSegmento(Integer id, SegmentoVuelo segmento) {
+        Optional<SegmentoVuelo> optionalActual = segmentoRepository.findById(id);
+        if (optionalActual.isEmpty()) {
+            return Optional.empty();
+        }
+        SegmentoVuelo actual = optionalActual.get();
+        Viaje viaje = viajeDelTrayecto(actual.getIdTrayecto());
+        segmento.setId(id);
+        segmento.setIdTrayecto(actual.getIdTrayecto());
+        segmento.setOrden(actual.getOrden());
+        validarSegmento(segmento);
+        SegmentoVuelo guardado = segmentoRepository.update(segmento);
+        motorTareasService.sincronizar(viaje, null);
+        return Optional.of(guardado);
+    }
+
+    public boolean deleteSegmento(Integer id) {
+        Optional<SegmentoVuelo> optionalSegmento = segmentoRepository.findById(id);
+        if (optionalSegmento.isEmpty()) {
+            return false;
+        }
+        Viaje viaje = viajeDelTrayecto(optionalSegmento.get().getIdTrayecto());
+        segmentoRepository.delete(id);
+        motorTareasService.sincronizar(viaje, null);
+        return true;
+    }
+
+    // --- Ayudas ---
+
+    private Viaje viajeEditable(Integer idViaje) {
+        Optional<Viaje> viaje = viajeRepository.findById(idViaje);
+        if (viaje.isEmpty()) {
+            throw new IllegalArgumentException("No existe el viaje " + idViaje);
+        }
+        reglasViajeService.exigirNoCancelado(viaje.get());
+        return viaje.get();
+    }
+
+    private Servicio buscarServicio(Integer idServicio) {
+        Optional<Servicio> servicio = servicioRepository.findById(idServicio);
+        if (servicio.isEmpty()) {
+            throw new IllegalArgumentException("No existe el servicio " + idServicio);
+        }
+        return servicio.get();
+    }
+
+    private Viaje viajeDelTrayecto(Integer idTrayecto) {
+        Optional<Trayecto> trayecto = trayectoRepository.findById(idTrayecto);
+        if (trayecto.isEmpty()) {
+            throw new IllegalArgumentException("No existe el trayecto " + idTrayecto);
+        }
+        Servicio servicio = buscarServicio(trayecto.get().getIdServicio());
+        return viajeEditable(servicio.getIdViaje());
+    }
+
+    private void validar(Servicio servicio) {
+        Utilidades.opcion(servicio.getTipo(), "tipo", TIPOS_SERVICIO);
+        Utilidades.requerido(servicio.getDescripcion(), "descripcion");
+        Utilidades.noNegativo(servicio.getPrecioCliente(), "precioCliente");
+        Utilidades.noNegativo(servicio.getCostoCotizado(), "costoCotizado");
+        if (servicio.getCostoReal() != null && servicio.getCostoReal() < 0) {
+            throw new IllegalArgumentException("El campo costoReal no puede ser negativo");
+        }
+        if (servicio.getIdProveedor() != null && proveedorRepository.findById(servicio.getIdProveedor()).isEmpty()) {
+            throw new IllegalArgumentException("No existe el proveedor " + servicio.getIdProveedor());
+        }
+        boolean esHotelOTraslado = servicio.getTipo().equals("HOTEL") || servicio.getTipo().equals("TRASLADO");
+        if (esHotelOTraslado && servicio.getFechaInicio() == null) {
+            throw new IllegalArgumentException("Un hotel o un traslado necesita fechaInicio");
+        }
+        if (servicio.getFechaInicio() != null && servicio.getFechaFin() != null
+                && servicio.getFechaFin().isBefore(servicio.getFechaInicio())) {
+            throw new IllegalArgumentException("fechaFin no puede ser anterior a fechaInicio");
         }
     }
 
-    private void exigirOrdenLibre(Servicio servicio, int orden, Trayecto actual) {
-        boolean ocupado = servicio.getTrayectos().stream().anyMatch(t -> t.getOrden() == orden && t != actual);
-        if (ocupado) {
-            throw ApiException.conflicto("ORDEN_DUPLICADO", "El vuelo ya tiene un trayecto con el orden " + orden);
+    private void validarSegmento(SegmentoVuelo segmento) {
+        Utilidades.requerido(segmento.getIdAerolinea(), "idAerolinea");
+        Utilidades.requerido(segmento.getNumeroVuelo(), "numeroVuelo");
+        Utilidades.requerido(segmento.getOrigen(), "origen");
+        Utilidades.requerido(segmento.getDestino(), "destino");
+        Utilidades.requerido(segmento.getSalida(), "salida");
+        Utilidades.requerido(segmento.getLlegada(), "llegada");
+        segmento.setOrigen(segmento.getOrigen().trim().toUpperCase());
+        segmento.setDestino(segmento.getDestino().trim().toUpperCase());
+        if (aerolineaRepository.findById(segmento.getIdAerolinea()).isEmpty()) {
+            throw new IllegalArgumentException("No existe la aerolínea " + segmento.getIdAerolinea());
         }
-    }
-
-    /** Valida los segmentos y convierte cada hora local a UTC con la zona de su aeropuerto. */
-    private List<SegmentoVuelo> armarSegmentos(Trayecto trayecto, List<SegmentoRequest> solicitudes) {
-        List<String> errores = new ArrayList<>();
-        List<SegmentoVuelo> segmentos = new ArrayList<>();
-        SegmentoVuelo anterior = null;
-        int numero = 0;
-        for (SegmentoRequest req : solicitudes) {
-            numero++;
-            String etiqueta = "Segmento " + numero + ": ";
-            Aerolinea aerolinea = aerolineaRepo.findById(req.aerolineaId()).orElse(null);
-            Aeropuerto origen = aeropuertoRepo.findById(req.origen().toUpperCase()).orElse(null);
-            Aeropuerto destino = aeropuertoRepo.findById(req.destino().toUpperCase()).orElse(null);
-            if (aerolinea == null) {
-                errores.add(etiqueta + "no existe la aerolínea " + req.aerolineaId());
-            } else if (!aerolinea.isActiva()) {
-                errores.add(etiqueta + "la aerolínea " + aerolinea.getNombre() + " está inactiva");
-            }
-            if (origen == null) {
-                errores.add(etiqueta + "no existe el aeropuerto " + req.origen().toUpperCase());
-            }
-            if (destino == null) {
-                errores.add(etiqueta + "no existe el aeropuerto " + req.destino().toUpperCase());
-            }
-            if (aerolinea == null || origen == null || destino == null) {
-                anterior = null;
-                continue;
-            }
-            if (origen.getCodigoIata().equals(destino.getCodigoIata())) {
-                errores.add(etiqueta + "el origen y el destino son el mismo aeropuerto");
-            }
-            Instant salida = req.salidaLocal().atZone(ZoneId.of(origen.getZonaHoraria())).toInstant();
-            Instant llegada = req.llegadaLocal().atZone(ZoneId.of(destino.getZonaHoraria())).toInstant();
-            // Se comparan en UTC porque origen y destino pueden tener zonas horarias distintas.
-            if (!llegada.isAfter(salida)) {
-                errores.add(etiqueta + "la llegada debe ser posterior a la salida");
-            }
-            if (anterior != null) {
-                if (!anterior.getDestino().getCodigoIata().equals(origen.getCodigoIata())) {
-                    errores.add(etiqueta + "debe salir de " + anterior.getDestino().getCodigoIata()
-                            + ", donde termina el segmento anterior");
-                }
-                if (!salida.isAfter(anterior.getLlegadaUtc())) {
-                    errores.add(etiqueta + "debe salir después de la llegada del segmento anterior");
-                }
-            }
-            SegmentoVuelo segmento = new SegmentoVuelo();
-            segmento.setTrayecto(trayecto);
-            segmento.setOrden(numero);
-            segmento.setAerolinea(aerolinea);
-            segmento.setNumeroVuelo(req.numeroVuelo().trim().toUpperCase());
-            segmento.setOrigen(origen);
-            segmento.setDestino(destino);
-            segmento.setSalidaUtc(salida);
-            segmento.setLlegadaUtc(llegada);
-            segmentos.add(segmento);
-            anterior = segmento;
+        if (aeropuertoRepository.findById(segmento.getOrigen()).isEmpty()) {
+            throw new IllegalArgumentException("No existe el aeropuerto " + segmento.getOrigen());
         }
-        if (!errores.isEmpty()) {
-            throw ApiException.regla("SEGMENTOS_INVALIDOS", "Los segmentos del trayecto no son válidos", errores);
+        if (aeropuertoRepository.findById(segmento.getDestino()).isEmpty()) {
+            throw new IllegalArgumentException("No existe el aeropuerto " + segmento.getDestino());
         }
-        return segmentos;
+        // Se comparan en hora de Colombia porque cada aeropuerto puede tener una hora distinta.
+        LocalDateTime salida = calculoViajeService.enHoraDeColombia(segmento.getSalida(), segmento.getOrigen());
+        LocalDateTime llegada = calculoViajeService.enHoraDeColombia(segmento.getLlegada(), segmento.getDestino());
+        if (!llegada.isAfter(salida)) {
+            throw new IllegalArgumentException("La llegada debe ser posterior a la salida");
+        }
     }
 }

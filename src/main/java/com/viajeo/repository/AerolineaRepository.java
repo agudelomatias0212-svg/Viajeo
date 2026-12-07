@@ -3,19 +3,56 @@ package com.viajeo.repository;
 import java.util.List;
 import java.util.Optional;
 
-import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.stereotype.Repository;
 
 import com.viajeo.models.Aerolinea;
 
-public interface AerolineaRepository extends JpaRepository<Aerolinea, Long> {
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.PersistenceContext;
+import jakarta.persistence.Query;
+import jakarta.transaction.Transactional;
 
-    boolean existsByNombreIgnoreCase(String nombre);
+@Repository
+public class AerolineaRepository {
 
-    Optional<Aerolinea> findByNombreIgnoreCase(String nombre);
+    @PersistenceContext
+    private EntityManager entityManager;
 
-    Optional<Aerolinea> findByCodigoIata(String codigoIata);
+    @Transactional
+    public Aerolinea create(Aerolinea aerolinea) {
+        entityManager.persist(aerolinea);
+        return aerolinea;
+    }
 
-    List<Aerolinea> findAllByOrderByNombreAsc();
+    @Transactional
+    public List<Aerolinea> findAll() {
+        Query query = entityManager.createNativeQuery("SELECT * FROM aerolineas ORDER BY id", Aerolinea.class);
+        return query.getResultList();
+    }
 
-    List<Aerolinea> findByActivaTrueOrderByNombreAsc();
+    @Transactional
+    public Optional<Aerolinea> findById(Integer id) {
+        Query query = entityManager.createNativeQuery("SELECT * FROM aerolineas WHERE id = :id", Aerolinea.class);
+        query.setParameter("id", id);
+        try {
+            Aerolinea aerolinea = (Aerolinea) query.getSingleResult();
+            return Optional.of(aerolinea);
+        } catch (Exception e) {
+            return Optional.empty();
+        }
+    }
+
+    // merge actualiza la fila que tiene el mismo id del objeto
+    @Transactional
+    public Aerolinea update(Aerolinea aerolinea) {
+        return entityManager.merge(aerolinea);
+    }
+
+    @Transactional
+    public boolean delete(Integer id) {
+        Query query = entityManager.createNativeQuery("DELETE FROM aerolineas WHERE id = :id");
+        query.setParameter("id", id);
+        int deleted = query.executeUpdate();
+        return deleted > 0;
+    }
 }

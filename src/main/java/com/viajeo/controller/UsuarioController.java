@@ -1,80 +1,188 @@
 package com.viajeo.controller;
 
+import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestParam;
-import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
-import com.viajeo.SesionActual;
-import com.viajeo.SoloAdmin;
-import com.viajeo.controller.UsuarioDto.CambioContrasenaRequest;
-import com.viajeo.controller.UsuarioDto.CambioRolRequest;
-import com.viajeo.controller.UsuarioDto.UsuarioResponse;
+import com.viajeo.models.Usuario;
 import com.viajeo.service.UsuarioService;
-
-import io.swagger.v3.oas.annotations.Operation;
-import io.swagger.v3.oas.annotations.tags.Tag;
-import jakarta.validation.Valid;
 
 @RestController
 @RequestMapping("/api/usuarios")
-@Tag(name = "2. Usuarios", description = "Activación y roles (solo administrador)")
 public class UsuarioController {
 
     private final UsuarioService usuarioService;
-    private final SesionActual sesion;
 
-    public UsuarioController(UsuarioService usuarioService, SesionActual sesion) {
+    @Autowired
+    public UsuarioController(UsuarioService usuarioService) {
         this.usuarioService = usuarioService;
-        this.sesion = sesion;
     }
 
+    // Registro
+    @PostMapping("/registro")
+    public ResponseEntity<?> registro(@RequestBody Usuario usuario) {
+        try {
+            Usuario createdUsuario = usuarioService.create(usuario);
+            return ResponseEntity.ok(new UsuarioResponse(createdUsuario));
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(e.getMessage());
+        }
+    }
+
+    // Login
+    @PostMapping("/login")
+    public ResponseEntity<?> login(@RequestBody LoginRequest loginRequest) {
+        Optional<Usuario> optionalUsuario = usuarioService.login(loginRequest.getEmail(), loginRequest.getContrasena());
+        if (optionalUsuario.isEmpty()) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body("Credenciales inválidas");
+        }
+        Usuario usuario = optionalUsuario.get();
+        if (!usuario.getActivo()) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN).body("El usuario está inactivo");
+        }
+        return ResponseEntity.ok(new LoginResponse(usuario.getId(), usuario.getEmail(), usuario.getRol()));
+    }
+
+    // Read (All)
     @GetMapping
-    @SoloAdmin
-    @Operation(summary = "Listar usuarios (ADMIN)", description = "activo=false muestra los pendientes de activación.")
-    public List<UsuarioResponse> listar(@RequestParam(required = false) Boolean activo) {
-        return usuarioService.listar(activo);
+    public ResponseEntity<?> getAll() {
+        List<UsuarioResponse> usuarios = new ArrayList<>();
+        for (Usuario usuario : usuarioService.getAll()) {
+            usuarios.add(new UsuarioResponse(usuario));
+        }
+        return ResponseEntity.ok(usuarios);
     }
 
-    @GetMapping("/me")
-    @Operation(summary = "Mis datos")
-    public UsuarioResponse yo() {
-        return usuarioService.obtener(sesion.usuarioId());
+    // Read (By ID)
+    @GetMapping("/{id}")
+    public ResponseEntity<?> getById(@PathVariable Integer id) {
+        Optional<Usuario> optionalUsuario = usuarioService.getById(id);
+        if (optionalUsuario.isEmpty()) {
+            return ResponseEntity.notFound().build();
+        }
+        return ResponseEntity.ok(new UsuarioResponse(optionalUsuario.get()));
     }
 
-    @PatchMapping("/{id}/activar")
-    @SoloAdmin
-    @Operation(summary = "Activar un usuario (ADMIN)", description = "Es el paso que permite el login después del registro.")
-    public UsuarioResponse activar(@PathVariable Long id) {
-        return usuarioService.activar(id);
+    // Update
+    @PutMapping("/{id}")
+    public ResponseEntity<?> update(@PathVariable Integer id, @RequestBody Usuario usuario) {
+        try {
+            Optional<Usuario> optionalUsuario = usuarioService.update(id, usuario);
+            if (optionalUsuario.isEmpty()) {
+                return ResponseEntity.notFound().build();
+            }
+            return ResponseEntity.ok(new UsuarioResponse(optionalUsuario.get()));
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(e.getMessage());
+        }
     }
 
-    @PatchMapping("/{id}/desactivar")
-    @SoloAdmin
-    @Operation(summary = "Desactivar un usuario (ADMIN)",
-            description = "No permite desactivarse a sí mismo ni al último administrador activo.")
-    public UsuarioResponse desactivar(@PathVariable Long id) {
-        return usuarioService.desactivar(id, sesion.usuarioId());
+    // Delete
+    @DeleteMapping("/{id}")
+    public ResponseEntity<?> delete(@PathVariable Integer id) {
+        boolean deleted = usuarioService.delete(id);
+        return deleted ? ResponseEntity.ok().build() : ResponseEntity.notFound().build();
     }
 
-    @PatchMapping("/{id}/rol")
-    @SoloAdmin
-    @Operation(summary = "Cambiar el rol de un usuario (ADMIN)")
-    public UsuarioResponse cambiarRol(@PathVariable Long id, @Valid @RequestBody CambioRolRequest req) {
-        return usuarioService.cambiarRol(id, req.rol());
+    // Inner class for login request
+    public static class LoginRequest {
+        private String email;
+        private String contrasena;
+
+        public String getEmail() {
+            return email;
+        }
+
+        public void setEmail(String email) {
+            this.email = email;
+        }
+
+        public String getContrasena() {
+            return contrasena;
+        }
+
+        public void setContrasena(String contrasena) {
+            this.contrasena = contrasena;
+        }
     }
 
-    @PatchMapping("/me/contrasena")
-    @ResponseStatus(HttpStatus.NO_CONTENT)
-    @Operation(summary = "Cambiar mi contraseña")
-    public void cambiarContrasena(@Valid @RequestBody CambioContrasenaRequest req) {
-        usuarioService.cambiarContrasena(sesion.usuarioId(), req);
+    // Inner class for login response
+    public static class LoginResponse {
+        private Integer id;
+        private String email;
+        private String rol;
+
+        public LoginResponse(Integer id, String email, String rol) {
+            this.id = id;
+            this.email = email;
+            this.rol = rol;
+        }
+
+        public Integer getId() {
+            return id;
+        }
+
+        public String getEmail() {
+            return email;
+        }
+
+        public String getRol() {
+            return rol;
+        }
+    }
+
+    // Inner class para responder un usuario SIN la contraseña encriptada
+    public static class UsuarioResponse {
+        private Integer id;
+        private String nombres;
+        private String apellidos;
+        private String email;
+        private String rol;
+        private Boolean activo;
+
+        public UsuarioResponse(Usuario usuario) {
+            this.id = usuario.getId();
+            this.nombres = usuario.getNombres();
+            this.apellidos = usuario.getApellidos();
+            this.email = usuario.getEmail();
+            this.rol = usuario.getRol();
+            this.activo = usuario.getActivo();
+        }
+
+        public Integer getId() {
+            return id;
+        }
+
+        public String getNombres() {
+            return nombres;
+        }
+
+        public String getApellidos() {
+            return apellidos;
+        }
+
+        public String getEmail() {
+            return email;
+        }
+
+        public String getRol() {
+            return rol;
+        }
+
+        public Boolean getActivo() {
+            return activo;
+        }
     }
 }

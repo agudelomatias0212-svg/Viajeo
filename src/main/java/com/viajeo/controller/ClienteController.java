@@ -1,73 +1,103 @@
 package com.viajeo.controller;
 
-import java.util.List;
+import java.util.Optional;
 
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestParam;
-import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
-import com.viajeo.SesionActual;
-import com.viajeo.controller.ClienteDto.AutorizacionRequest;
-import com.viajeo.controller.ClienteDto.AutorizacionResponse;
-import com.viajeo.controller.ClienteDto.ClienteRequest;
-import com.viajeo.controller.ClienteDto.ClienteResponse;
-import com.viajeo.controller.ClienteDto.ClienteUpdateRequest;
+import com.viajeo.models.AutorizacionDatos;
+import com.viajeo.models.Cliente;
 import com.viajeo.service.ClienteService;
-
-import io.swagger.v3.oas.annotations.Operation;
-import io.swagger.v3.oas.annotations.tags.Tag;
-import jakarta.validation.Valid;
 
 @RestController
 @RequestMapping("/api/clientes")
-@Tag(name = "4. Clientes", description = "Quien compra y paga los viajes")
 public class ClienteController {
 
     private final ClienteService clienteService;
-    private final SesionActual sesion;
 
-    public ClienteController(ClienteService clienteService, SesionActual sesion) {
+    @Autowired
+    public ClienteController(ClienteService clienteService) {
         this.clienteService = clienteService;
-        this.sesion = sesion;
     }
 
+    // Create
     @PostMapping
-    @ResponseStatus(HttpStatus.CREATED)
-    @Operation(summary = "Registrar cliente con su autorización de datos",
-            description = "El teléfono se normaliza a +57... y debe ser único. Sin autorización aceptada responde 422.")
-    public ClienteResponse crear(@Valid @RequestBody ClienteRequest req) {
-        return clienteService.crear(req, sesion.usuarioId());
+    public ResponseEntity<?> create(@RequestBody Cliente cliente) {
+        try {
+            return ResponseEntity.ok(clienteService.create(cliente));
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(e.getMessage());
+        }
     }
 
+    // Read (All)
     @GetMapping
-    @Operation(summary = "Buscar clientes", description = "q busca por nombre, apellido o teléfono. Sin q lista todos.")
-    public List<ClienteResponse> listar(@RequestParam(required = false) String q) {
-        return clienteService.listar(q);
+    public ResponseEntity<?> getAll() {
+        return ResponseEntity.ok(clienteService.getAll());
     }
 
+    // Buscar por nombres, apellidos o teléfono
+    @GetMapping("/buscar/{texto}")
+    public ResponseEntity<?> buscar(@PathVariable String texto) {
+        return ResponseEntity.ok(clienteService.buscar(texto));
+    }
+
+    // Read (By ID)
     @GetMapping("/{id}")
-    @Operation(summary = "Ver un cliente con su última autorización")
-    public ClienteResponse obtener(@PathVariable Long id) {
-        return clienteService.obtener(id);
+    public ResponseEntity<?> getById(@PathVariable Integer id) {
+        Optional<Cliente> optionalCliente = clienteService.getById(id);
+        if (optionalCliente.isEmpty()) {
+            return ResponseEntity.notFound().build();
+        }
+        return ResponseEntity.ok(optionalCliente.get());
     }
 
+    // Update
     @PutMapping("/{id}")
-    @Operation(summary = "Editar un cliente")
-    public ClienteResponse actualizar(@PathVariable Long id, @Valid @RequestBody ClienteUpdateRequest req) {
-        return clienteService.actualizar(id, req);
+    public ResponseEntity<?> update(@PathVariable Integer id, @RequestBody Cliente cliente) {
+        try {
+            Optional<Cliente> optionalCliente = clienteService.update(id, cliente);
+            if (optionalCliente.isEmpty()) {
+                return ResponseEntity.notFound().build();
+            }
+            return ResponseEntity.ok(optionalCliente.get());
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(e.getMessage());
+        }
+    }
+
+    // Delete
+    @DeleteMapping("/{id}")
+    public ResponseEntity<?> delete(@PathVariable Integer id) {
+        try {
+            boolean deleted = clienteService.delete(id);
+            return deleted ? ResponseEntity.ok().build() : ResponseEntity.notFound().build();
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(e.getMessage());
+        }
+    }
+
+    // Autorizaciones de tratamiento de datos del cliente
+    @GetMapping("/{id}/autorizaciones")
+    public ResponseEntity<?> getAutorizaciones(@PathVariable Integer id) {
+        return ResponseEntity.ok(clienteService.getAutorizaciones(id));
     }
 
     @PostMapping("/{id}/autorizaciones")
-    @ResponseStatus(HttpStatus.CREATED)
-    @Operation(summary = "Registrar una nueva autorización de datos")
-    public AutorizacionResponse autorizar(@PathVariable Long id, @Valid @RequestBody AutorizacionRequest req) {
-        return clienteService.registrarAutorizacion(id, req, sesion.usuarioId());
+    public ResponseEntity<?> createAutorizacion(@PathVariable Integer id, @RequestBody AutorizacionDatos autorizacion) {
+        try {
+            return ResponseEntity.ok(clienteService.createAutorizacion(id, autorizacion));
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(e.getMessage());
+        }
     }
 }

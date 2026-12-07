@@ -1,67 +1,89 @@
 package com.viajeo.models;
 
-import java.time.Instant;
-
-import com.viajeo.models.enums.CanalAutorizacion;
+import java.time.LocalDateTime;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
-import jakarta.persistence.EnumType;
-import jakarta.persistence.Enumerated;
-import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
-import jakarta.persistence.JoinColumn;
-import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 
-/** Soporte de que el cliente autorizó el tratamiento de sus datos (Ley 1581). */
 @Entity
 @Table(name = "autorizaciones_datos")
 public class AutorizacionDatos {
-
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
-    private Long id;
+    private Integer id;
 
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "cliente_id", nullable = false)
-    private Cliente cliente;
+    @Column(name = "cliente_id", nullable = false)
+    private Integer idCliente;
 
-    /** Usuario que registró la autorización. */
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "usuario_id", nullable = false)
-    private Usuario usuario;
+    @Column(name = "usuario_id", nullable = false)
+    private Integer idUsuario;
 
-    @Column(name = "fecha_hora", nullable = false)
-    private Instant fechaHora;
+    @Column(name = "fecha_hora")
+    private LocalDateTime fechaHora;
 
-    @Enumerated(EnumType.STRING)
     @Column(nullable = false)
-    private CanalAutorizacion canal;
+    private String canal;
 
-    @Column(name = "version_politica", nullable = false, length = 20)
+    @Column(name = "version_politica", nullable = false)
     private String versionPolitica;
 
+    // Constructor por defecto (necesario para JPA y Jackson)
     public AutorizacionDatos() {
     }
 
-    public Long getId() { return id; }
-    public void setId(Long id) { this.id = id; }
+    // --- Getters ---
 
-    public Cliente getCliente() { return cliente; }
-    public void setCliente(Cliente cliente) { this.cliente = cliente; }
+    public Integer getId() {
+        return id;
+    }
 
-    public Usuario getUsuario() { return usuario; }
-    public void setUsuario(Usuario usuario) { this.usuario = usuario; }
+    public Integer getIdCliente() {
+        return idCliente;
+    }
 
-    public Instant getFechaHora() { return fechaHora; }
-    public void setFechaHora(Instant fechaHora) { this.fechaHora = fechaHora; }
+    public Integer getIdUsuario() {
+        return idUsuario;
+    }
 
-    public CanalAutorizacion getCanal() { return canal; }
-    public void setCanal(CanalAutorizacion canal) { this.canal = canal; }
+    public LocalDateTime getFechaHora() {
+        return fechaHora;
+    }
 
-    public String getVersionPolitica() { return versionPolitica; }
-    public void setVersionPolitica(String versionPolitica) { this.versionPolitica = versionPolitica; }
+    public String getCanal() {
+        return canal;
+    }
+
+    public String getVersionPolitica() {
+        return versionPolitica;
+    }
+
+    // --- Setters ---
+
+    public void setId(Integer id) {
+        this.id = id;
+    }
+
+    public void setIdCliente(Integer idCliente) {
+        this.idCliente = idCliente;
+    }
+
+    public void setIdUsuario(Integer idUsuario) {
+        this.idUsuario = idUsuario;
+    }
+
+    public void setFechaHora(LocalDateTime fechaHora) {
+        this.fechaHora = fechaHora;
+    }
+
+    public void setCanal(String canal) {
+        this.canal = canal;
+    }
+
+    public void setVersionPolitica(String versionPolitica) {
+        this.versionPolitica = versionPolitica;
+    }
 }

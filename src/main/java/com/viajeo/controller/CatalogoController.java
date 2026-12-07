@@ -1,118 +1,140 @@
 package com.viajeo.controller;
 
-import java.util.List;
+import java.util.Optional;
 
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
-import com.viajeo.SoloAdmin;
-import com.viajeo.controller.CatalogoDto.AerolineaRequest;
-import com.viajeo.controller.CatalogoDto.AerolineaResponse;
-import com.viajeo.controller.CatalogoDto.AeropuertoRequest;
-import com.viajeo.controller.CatalogoDto.AeropuertoResponse;
-import com.viajeo.controller.CatalogoDto.ProveedorRequest;
-import com.viajeo.controller.CatalogoDto.ProveedorResponse;
-import com.viajeo.controller.CatalogoDto.ReglaRequest;
-import com.viajeo.controller.CatalogoDto.ReglaResponse;
+import com.viajeo.models.Aerolinea;
+import com.viajeo.models.Aeropuerto;
+import com.viajeo.models.Proveedor;
+import com.viajeo.models.ReglaTarea;
 import com.viajeo.service.CatalogoService;
 
-import io.swagger.v3.oas.annotations.Operation;
-import io.swagger.v3.oas.annotations.tags.Tag;
-import jakarta.validation.Valid;
-
+// Listas de apoyo: aerolíneas, aeropuertos, proveedores y reglas de tareas.
 @RestController
 @RequestMapping("/api")
-@Tag(name = "3. Catálogos", description = "Aerolíneas, aeropuertos, proveedores y reglas de tareas")
 public class CatalogoController {
 
     private final CatalogoService catalogoService;
 
+    @Autowired
     public CatalogoController(CatalogoService catalogoService) {
         this.catalogoService = catalogoService;
     }
 
+    // --- Aerolíneas ---
+
     @GetMapping("/aerolineas")
-    @Operation(summary = "Listar aerolíneas")
-    public List<AerolineaResponse> aerolineas() {
-        return catalogoService.listarAerolineas();
+    public ResponseEntity<?> getAerolineas() {
+        return ResponseEntity.ok(catalogoService.getAerolineas());
     }
 
     @PostMapping("/aerolineas")
-    @SoloAdmin
-    @ResponseStatus(HttpStatus.CREATED)
-    @Operation(summary = "Crear aerolínea (ADMIN)",
-            description = "horasCheckin = horas antes del vuelo en que se habilita el check-in (RF35).")
-    public AerolineaResponse crearAerolinea(@Valid @RequestBody AerolineaRequest req) {
-        return catalogoService.crearAerolinea(req);
+    public ResponseEntity<?> createAerolinea(@RequestBody Aerolinea aerolinea) {
+        try {
+            return ResponseEntity.ok(catalogoService.createAerolinea(aerolinea));
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(e.getMessage());
+        }
     }
 
     @PutMapping("/aerolineas/{id}")
-    @SoloAdmin
-    @Operation(summary = "Editar o desactivar aerolínea (ADMIN)")
-    public AerolineaResponse actualizarAerolinea(@PathVariable Long id, @Valid @RequestBody AerolineaRequest req) {
-        return catalogoService.actualizarAerolinea(id, req);
+    public ResponseEntity<?> updateAerolinea(@PathVariable Integer id, @RequestBody Aerolinea aerolinea) {
+        try {
+            Optional<Aerolinea> optionalAerolinea = catalogoService.updateAerolinea(id, aerolinea);
+            if (optionalAerolinea.isEmpty()) {
+                return ResponseEntity.notFound().build();
+            }
+            return ResponseEntity.ok(optionalAerolinea.get());
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(e.getMessage());
+        }
     }
 
+    // --- Aeropuertos ---
+
     @GetMapping("/aeropuertos")
-    @Operation(summary = "Listar aeropuertos")
-    public List<AeropuertoResponse> aeropuertos() {
-        return catalogoService.listarAeropuertos();
+    public ResponseEntity<?> getAeropuertos() {
+        return ResponseEntity.ok(catalogoService.getAeropuertos());
     }
 
     @PostMapping("/aeropuertos")
-    @SoloAdmin
-    @ResponseStatus(HttpStatus.CREATED)
-    @Operation(summary = "Crear aeropuerto (ADMIN)", description = "La zona horaria debe ser válida, ej. America/Bogota.")
-    public AeropuertoResponse crearAeropuerto(@Valid @RequestBody AeropuertoRequest req) {
-        return catalogoService.crearAeropuerto(req);
+    public ResponseEntity<?> createAeropuerto(@RequestBody Aeropuerto aeropuerto) {
+        try {
+            return ResponseEntity.ok(catalogoService.createAeropuerto(aeropuerto));
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(e.getMessage());
+        }
     }
 
-    @PutMapping("/aeropuertos/{codigo}")
-    @SoloAdmin
-    @Operation(summary = "Editar aeropuerto (ADMIN)")
-    public AeropuertoResponse actualizarAeropuerto(@PathVariable String codigo, @Valid @RequestBody AeropuertoRequest req) {
-        return catalogoService.actualizarAeropuerto(codigo, req);
+    @PutMapping("/aeropuertos/{codigoIata}")
+    public ResponseEntity<?> updateAeropuerto(@PathVariable String codigoIata, @RequestBody Aeropuerto aeropuerto) {
+        try {
+            Optional<Aeropuerto> optionalAeropuerto = catalogoService.updateAeropuerto(codigoIata, aeropuerto);
+            if (optionalAeropuerto.isEmpty()) {
+                return ResponseEntity.notFound().build();
+            }
+            return ResponseEntity.ok(optionalAeropuerto.get());
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(e.getMessage());
+        }
     }
+
+    // --- Proveedores ---
 
     @GetMapping("/proveedores")
-    @Operation(summary = "Listar proveedores")
-    public List<ProveedorResponse> proveedores() {
-        return catalogoService.listarProveedores();
+    public ResponseEntity<?> getProveedores() {
+        return ResponseEntity.ok(catalogoService.getProveedores());
     }
 
     @PostMapping("/proveedores")
-    @SoloAdmin
-    @ResponseStatus(HttpStatus.CREATED)
-    @Operation(summary = "Crear proveedor (ADMIN)")
-    public ProveedorResponse crearProveedor(@Valid @RequestBody ProveedorRequest req) {
-        return catalogoService.crearProveedor(req);
+    public ResponseEntity<?> createProveedor(@RequestBody Proveedor proveedor) {
+        try {
+            return ResponseEntity.ok(catalogoService.createProveedor(proveedor));
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(e.getMessage());
+        }
     }
 
     @PutMapping("/proveedores/{id}")
-    @SoloAdmin
-    @Operation(summary = "Editar o desactivar proveedor (ADMIN)")
-    public ProveedorResponse actualizarProveedor(@PathVariable Long id, @Valid @RequestBody ProveedorRequest req) {
-        return catalogoService.actualizarProveedor(id, req);
+    public ResponseEntity<?> updateProveedor(@PathVariable Integer id, @RequestBody Proveedor proveedor) {
+        try {
+            Optional<Proveedor> optionalProveedor = catalogoService.updateProveedor(id, proveedor);
+            if (optionalProveedor.isEmpty()) {
+                return ResponseEntity.notFound().build();
+            }
+            return ResponseEntity.ok(optionalProveedor.get());
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(e.getMessage());
+        }
     }
 
+    // --- Reglas de tareas ---
+
     @GetMapping("/reglas-tarea")
-    @Operation(summary = "Listar reglas de tareas automáticas")
-    public List<ReglaResponse> reglas() {
-        return catalogoService.listarReglas();
+    public ResponseEntity<?> getReglas() {
+        return ResponseEntity.ok(catalogoService.getReglas());
     }
 
     @PutMapping("/reglas-tarea/{id}")
-    @SoloAdmin
-    @Operation(summary = "Editar una regla de tarea (ADMIN)",
-            description = "Desplazamiento negativo = antes del evento; positivo = después.")
-    public ReglaResponse actualizarRegla(@PathVariable Long id, @Valid @RequestBody ReglaRequest req) {
-        return catalogoService.actualizarRegla(id, req);
+    public ResponseEntity<?> updateRegla(@PathVariable Integer id, @RequestBody ReglaTarea regla) {
+        try {
+            Optional<ReglaTarea> optionalRegla = catalogoService.updateRegla(id, regla);
+            if (optionalRegla.isEmpty()) {
+                return ResponseEntity.notFound().build();
+            }
+            return ResponseEntity.ok(optionalRegla.get());
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(e.getMessage());
+        }
     }
 }

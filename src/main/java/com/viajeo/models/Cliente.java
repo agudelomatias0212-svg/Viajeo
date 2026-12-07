@@ -1,82 +1,120 @@
 package com.viajeo.models;
 
-import java.time.Instant;
+import java.time.LocalDateTime;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
-import jakarta.persistence.PrePersist;
 import jakarta.persistence.Table;
 
-/** Persona que compra (y paga) los viajes. */
 @Entity
 @Table(name = "clientes")
 public class Cliente {
-
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
-    private Long id;
+    private Integer id;
 
-    @Column(nullable = false, length = 80)
+    @Column(nullable = false)
     private String nombres;
 
-    @Column(nullable = false, length = 80)
+    @Column(nullable = false)
     private String apellidos;
 
-    /** Formato internacional, por ejemplo +573001234567. */
-    @Column(nullable = false, unique = true, length = 20)
+    @Column(nullable = false, unique = true)
     private String telefono;
 
-    @Column(length = 120)
     private String email;
 
-    @Column(name = "contacto_emerg_nombre", length = 120)
+    @Column(name = "contacto_emerg_nombre")
     private String contactoEmergNombre;
 
-    @Column(name = "contacto_emerg_telefono", length = 20)
+    @Column(name = "contacto_emerg_telefono")
     private String contactoEmergTelefono;
 
-    @Column(columnDefinition = "TEXT")
     private String preferencias;
 
-    @Column(name = "fecha_creacion", nullable = false, updatable = false)
-    private Instant fechaCreacion;
+    @Column(name = "fecha_creacion")
+    private LocalDateTime fechaCreacion;
 
-    @PrePersist
-    void alCrear() {
-        if (fechaCreacion == null) {
-            fechaCreacion = Instant.now();
-        }
-    }
-
+    // Constructor por defecto (necesario para JPA y Jackson)
     public Cliente() {
     }
 
-    public Long getId() { return id; }
-    public void setId(Long id) { this.id = id; }
+    // --- Getters ---
 
-    public String getNombres() { return nombres; }
-    public void setNombres(String nombres) { this.nombres = nombres; }
+    public Integer getId() {
+        return id;
+    }
 
-    public String getApellidos() { return apellidos; }
-    public void setApellidos(String apellidos) { this.apellidos = apellidos; }
+    public String getNombres() {
+        return nombres;
+    }
 
-    public String getTelefono() { return telefono; }
-    public void setTelefono(String telefono) { this.telefono = telefono; }
+    public String getApellidos() {
+        return apellidos;
+    }
 
-    public String getEmail() { return email; }
-    public void setEmail(String email) { this.email = email; }
+    public String getTelefono() {
+        return telefono;
+    }
 
-    public String getContactoEmergNombre() { return contactoEmergNombre; }
-    public void setContactoEmergNombre(String contactoEmergNombre) { this.contactoEmergNombre = contactoEmergNombre; }
+    public String getEmail() {
+        return email;
+    }
 
-    public String getContactoEmergTelefono() { return contactoEmergTelefono; }
-    public void setContactoEmergTelefono(String contactoEmergTelefono) { this.contactoEmergTelefono = contactoEmergTelefono; }
+    public String getContactoEmergNombre() {
+        return contactoEmergNombre;
+    }
 
-    public String getPreferencias() { return preferencias; }
-    public void setPreferencias(String preferencias) { this.preferencias = preferencias; }
+    public String getContactoEmergTelefono() {
+        return contactoEmergTelefono;
+    }
 
-    public Instant getFechaCreacion() { return fechaCreacion; }
+    public String getPreferencias() {
+        return preferencias;
+    }
+
+    public LocalDateTime getFechaCreacion() {
+        return fechaCreacion;
+    }
+
+    // --- Setters ---
+
+    public void setId(Integer id) {
+        this.id = id;
+    }
+
+    public void setNombres(String nombres) {
+        this.nombres = nombres;
+    }
+
+    public void setApellidos(String apellidos) {
+        this.apellidos = apellidos;
+    }
+
+    public void setTelefono(String telefono) {
+        this.telefono = telefono;
+    }
+
+    public void setEmail(String email) {
+        this.email = email;
+    }
+
+    public void setContactoEmergNombre(String contactoEmergNombre) {
+        this.contactoEmergNombre = contactoEmergNombre;
+    }
+
+    public void setContactoEmergTelefono(String contactoEmergTelefono) {
+        this.contactoEmergTelefono = contactoEmergTelefono;
+    }
+
+    public void setPreferencias(String preferencias) {
+        this.preferencias = preferencias;
+    }
+
+    public void setFechaCreacion(LocalDateTime fechaCreacion) {
+        this.fechaCreacion = fechaCreacion;
+    }
 }

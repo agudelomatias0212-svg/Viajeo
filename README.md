@@ -3,84 +3,88 @@
 API REST para una agencia de viajes: **gestión de viajes** y **tareas automáticas**.
 Proyecto SENA — Matias Agudelo Merchán y Emanuel Castaño Gómez.
 
-Stack: Spring Boot 3.4.3 · Java 17 · MariaDB · Spring Data JPA · Swagger (springdoc) · bcrypt + SHA-256 · JWT (jjwt).
+Spring Boot 3.4.3 · Java 17 · MariaDB · JPA · Swagger · BCrypt.
+Está escrito con el mismo estilo del ejemplo del instructor (`spring-encriptacion`).
 
 ## Qué cumple de la entrega
 
 | Requisito del instructor | Dónde está |
 |---|---|
-| Backend con base de datos y JPA | `models/` (14 entidades, 15 tablas) y `repository/` (Spring Data JPA) |
-| Swagger | http://localhost:8080/swagger-ui.html (botón **Authorize** para el token) |
+| Backend con base de datos y JPA | `models/` (15 entidades = 15 tablas) y `repository/` (con `EntityManager`) |
+| Swagger | http://localhost:8080/swagger-ui.html |
 | Carpetas de capas organizadas | `models`, `repository`, `service`, `controller` |
-| Registro y login con contraseña encriptada | `AuthController`, `AuthService`, `ContrasenaService` (SHA-256 + bcrypt) |
+| Registro y login con contraseña encriptada | `UsuarioController` y `UsuarioService` (BCrypt con `PasswordEncoder`) |
 | Mínimo 2 funcionalidades | (1) Gestión de viajes · (2) Tareas automáticas |
 
 ## Estructura
 
 ```
 src/main/java/com/viajeo/
-├── models/          Entidades JPA
-│   └── enums/       Listas de valores (roles, estados, tipos...)
-├── repository/      Interfaces JpaRepository
-├── service/         Lógica de negocio (aquí están todas las reglas)
-├── controller/      Endpoints REST: solo reciben, llaman al service y responden.
-│                    Aquí también van los objetos de entrada y salida (`*Dto`) y el
-│                    manejador global de errores (`GlobalExceptionHandler`)
-├── ViajeoApplication.java
-└── SecurityConfig, WebConfig, OpenApiConfig, AuthInterceptor, DatosIniciales...
-                     Configuración suelta junto a la clase principal
+├── ViajeoApplication.java   Clase principal: carga el .env y arranca
+├── SecurityConfig.java      Bean del PasswordEncoder (BCrypt)
+├── models/                  Entidades: una clase por tabla, con getters y setters
+├── repository/              Consultas a la base de datos con EntityManager
+├── service/                 Lógica de negocio: validaciones, cálculos y reglas
+└── controller/              Endpoints REST: reciben, llaman al service y responden
 ```
 
-Solo hay cuatro paquetes: `models`, `repository`, `service` y `controller`.
-`application.properties` tiene únicamente la conexión, JPA y `JWT_SECRET`; todo lo demás sale del `.env`.
+Cómo se hizo cada cosa (igual que en el ejemplo del instructor):
 
-Clases clave para la sustentación:
+- **Entidades:** `@Entity`, `@Table`, `@Id`, `@GeneratedValue`, `@Column`. Las relaciones se guardan
+  como el id de la otra tabla (`idCliente`, `idViaje`...), igual que `idUsuario` en `Compra`.
+- **Listas de valores** (estado, tipo, rol...): son `String`, como `rol` en `Usuario`.
+  El service revisa que el valor sea uno de los permitidos.
+- **Repositorios:** `persist` para crear, consultas nativas (`SELECT`, `DELETE`) y `merge` para actualizar.
+- **Controllers:** `ResponseEntity<?>`. Reciben y devuelven la entidad. Si algo no existe responden
+  `404`; si un dato está mal responden `400` con el mensaje en texto.
+- **Login:** `LoginRequest` y `LoginResponse` son clases internas de `UsuarioController`.
+  No hay token: el login responde id, email y rol.
 
-- `service/MotorTareasService` — una sola operación, *sincronizar las tareas de un viaje*, que no duplica tareas (clave única `clave_origen`).
-- `service/CalculoViajeService` — total, saldo, ganancia, fechas y estado mostrado se **calculan**, no se guardan (3FN).
-- `service/ReglasViajeService` — qué le falta a un viaje para confirmarse y qué se revisa después de cada cambio.
-- `AuthInterceptor` (suelto, junto a la clase principal) — exige el token en `/api/**` y revisa `@SoloAdmin`.
+Clases para explicar en la sustentación:
+
+- `service/MotorTareasService` — una sola operación, `sincronizar`, que deja las tareas de un viaje
+  como deben estar. No duplica tareas porque cada una tiene una clave única (`clave_origen`).
+- `service/CalculoViajeService` — total, saldo, ganancia, fechas y estado mostrado se **calculan**,
+  no se guardan (3FN).
+- `service/ReglasViajeService` — qué le falta a un viaje para poder confirmarse.
 
 ## Cómo arrancar
 
-1. Copiar `.env.example` como `.env` y llenar la contraseña de MariaDB, `ADMIN_EMAIL` y `ADMIN_PASSWORD` (mínimo 8 caracteres).
-   La base `viajeo` se crea sola (MariaDB de este equipo: puerto 3090).
+1. En el `.env` (junto al `pom.xml`) van las tres líneas de la base de datos:
+   ```
+   SPRING_DATASOURCE_URL=jdbc:mariadb://localhost:3090/viajeo?createDatabaseIfNotExist=true
+   SPRING_DATASOURCE_USERNAME=root
+   SPRING_DATASOURCE_PASSWORD=...
+   ```
+   Usar una base propia (`viajeo`), no la `crud` del ejemplo: allá ya existe una tabla `usuarios` distinta.
 2. Ejecutar:
    ```powershell
    $env:JAVA_HOME="$env:USERPROFILE\.jdks\openjdk-17.0.2"; .\mvnw.cmd spring-boot:run
    ```
 3. Abrir Swagger: http://localhost:8080/swagger-ui.html
 
-Al arrancar se crean las tablas y se cargan, si no existen: 6 reglas de tareas, aeropuertos,
-aerolíneas, proveedores (Bestravel, Bedsonline) y el primer administrador del `.env`.
+Al arrancar se crean las tablas (`ddl-auto=update`) y, si están vacías, se llenan las de apoyo:
+6 reglas de tareas, 21 aeropuertos, 8 aerolíneas y 2 proveedores (`DatosInicialesService`).
 
 ## Recorrido para la demostración (en Swagger)
 
-1. `POST /api/auth/registro` → crea un ASESOR **inactivo**; la respuesta no trae la contraseña.
-2. `POST /api/auth/login` con ese usuario → **403** cuenta pendiente.
-3. `POST /api/auth/login` con el administrador → copiar el `token` y pegarlo en **Authorize**.
-4. `PATCH /api/usuarios/{id}/activar` → ahora el asesor sí puede iniciar sesión.
-5. `POST /api/clientes` (con su autorización de datos) y `POST /api/pasajeros`.
-6. `POST /api/viajes` → queda **COTIZADO**.
-7. `POST /api/viajes/{id}/servicios` (vuelo, hotel, traslado, seguro) y `POST /api/servicios/{id}/trayectos` (ida y regreso con sus segmentos).
+1. `POST /api/usuarios/registro` → crea el usuario; la respuesta no trae la contraseña.
+   En la tabla `usuarios` la contraseña queda encriptada (`$2a$10$...`).
+2. `POST /api/usuarios/login` → responde `id`, `email` y `rol`. Con otra contraseña responde 401.
+3. `POST /api/clientes` y `POST /api/pasajeros`.
+4. `POST /api/viajes` con `idCliente` e `idAsesor` → queda **COTIZADO**.
+5. `POST /api/viajes/{id}/pasajeros/{idPasajero}`.
+6. `POST /api/viajes/{id}/confirmar` → responde 400 con la lista de lo que le falta.
+7. `POST /api/viajes/{id}/servicios` (VUELO, HOTEL, TRASLADO, SEGURO).
+   Para el vuelo: `POST /api/servicios/{id}/trayectos` (IDA, REGRESO) y
+   `POST /api/trayectos/{id}/segmentos` (un segmento por cada avión).
 8. `POST /api/viajes/{id}/confirmar` → responde las **8 tareas** creadas automáticamente.
-9. `GET /api/viajes/{id}` → resumen calculado · `GET /api/viajes/{id}/tareas`.
-10. `POST /api/viajes/{id}/abonos` por el saldo completo → la tarea de cobro se completa sola.
+9. `GET /api/viajes/{id}/resumen` → total, abonado, saldo y ganancia calculados.
+10. `POST /api/viajes/{id}/abonos` por todo el saldo → la tarea de cobro se completa sola
+    (`GET /api/viajes/{id}/tareas`).
+11. `GET /api/tareas/tablero` → tareas vencidas, de hoy, próximas y saldos por cobrar.
 
-El mismo recorrido está automatizado en `CasoCancunApiTest`.
-
-## Errores
-
-Todos responden igual: `{ "codigo", "mensaje", "detalles", "fecha" }`.
-
-| HTTP | Cuándo |
-|---|---|
-| 400 | Datos mal formados o faltantes (`detalles` lista cada campo) |
-| 401 | Sin token, token vencido o credenciales inválidas |
-| 403 | Sin permiso, o cuenta pendiente de activación |
-| 404 | No existe |
-| 409 | Duplicado (teléfono, email, documento) |
-| 422 | Rompe una regla de negocio (paquete sin seguro, abono mayor que el saldo...) |
+El mismo recorrido está automatizado en `ApiTest`.
 
 ## Pruebas
 
@@ -88,18 +92,15 @@ Todos responden igual: `{ "codigo", "mensaje", "detalles", "fecha" }`.
 $env:JAVA_HOME="$env:USERPROFILE\.jdks\openjdk-17.0.2"; .\mvnw.cmd test
 ```
 
-28 pruebas sobre H2 en memoria (modo MariaDB), así que no tocan la base real:
+17 pruebas sobre H2 en memoria, así que no tocan la base real:
 
-- `Bloque1Test` — tablas, datos iniciales y cifrado.
-- `AuthFlujoTest` — registro, activación, login, token y roles.
-- `MotorTareasTest` — las 10 pruebas obligatorias del motor y las reglas del viaje.
-- `CasoCancunApiTest` — el caso Cancún completo por la API.
+- `MotorTareasTest` — las 10 pruebas del motor de tareas, las reglas del viaje y los cálculos.
+- `ApiTest` — registro y login con contraseña encriptada, el caso Cancún completo por la API y Swagger.
 
 ## Notas
 
-- **Horas:** los vuelos se reciben y se muestran en la hora local de cada aeropuerto y se guardan en UTC.
-  "Hoy" y las fechas de hoteles, traslados y tareas van en hora de Bogotá.
-- **Enums:** MariaDB crea las columnas como `ENUM(...)` y `ddl-auto=update` **no** modifica columnas
-  existentes. Si se agrega un valor a un enum hay que actualizar la columna a mano
-  (`ALTER TABLE ... MODIFY ...`) o, en desarrollo, borrar la tabla para que JPA la cree de nuevo.
+- **Horas de los vuelos:** se escriben en la hora local de cada aeropuerto, como salen en el tiquete.
+  Para calcular cuándo vence una tarea se convierten a hora de Colombia con la zona horaria del aeropuerto.
+- **Sin permisos:** como no hay token, cualquier petición puede usar cualquier endpoint
+  (igual que en el ejemplo del instructor). El rol es un dato del usuario; todavía no restringe nada.
 - **Git:** control local con Conventional Commits. No se sube a GitHub.

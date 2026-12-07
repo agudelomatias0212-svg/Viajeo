@@ -1,183 +1,183 @@
 package com.viajeo.controller;
 
-import java.util.List;
+import java.util.Optional;
 
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestParam;
-import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
-import com.viajeo.SesionActual;
-import com.viajeo.SoloAdmin;
-import com.viajeo.controller.AbonoDto.AbonoRequest;
-import com.viajeo.controller.AbonoDto.AbonoResponse;
-import com.viajeo.controller.AbonoDto.AbonosViaje;
-import com.viajeo.controller.ServicioDto.CostoRealRequest;
-import com.viajeo.controller.ServicioDto.ServicioRequest;
-import com.viajeo.controller.ServicioDto.ServicioResponse;
-import com.viajeo.controller.ServicioDto.TrayectoRequest;
-import com.viajeo.controller.ServicioDto.TrayectoResponse;
-import com.viajeo.controller.ViajeDto.ConfirmacionResponse;
-import com.viajeo.controller.ViajeDto.PasajerosRequest;
-import com.viajeo.controller.ViajeDto.ViajeDetalle;
-import com.viajeo.controller.ViajeDto.ViajeItem;
-import com.viajeo.controller.ViajeDto.ViajeRequest;
-import com.viajeo.controller.ViajeDto.ViajeUpdateRequest;
-import com.viajeo.models.enums.EstadoViaje;
+import com.viajeo.models.Abono;
+import com.viajeo.models.Servicio;
+import com.viajeo.models.Viaje;
 import com.viajeo.service.AbonoService;
 import com.viajeo.service.ServicioService;
+import com.viajeo.service.TareaService;
 import com.viajeo.service.ViajeService;
 
-import io.swagger.v3.oas.annotations.Operation;
-import io.swagger.v3.oas.annotations.tags.Tag;
-import jakarta.validation.Valid;
-
+// Funcionalidad 1: gestión de viajes.
 @RestController
-@RequestMapping("/api")
-@Tag(name = "6. Viajes", description = "Funcionalidad 1: viajes, servicios, vuelos y abonos")
+@RequestMapping("/api/viajes")
 public class ViajeController {
 
     private final ViajeService viajeService;
     private final ServicioService servicioService;
     private final AbonoService abonoService;
-    private final SesionActual sesion;
+    private final TareaService tareaService;
 
-    public ViajeController(ViajeService viajeService, ServicioService servicioService, AbonoService abonoService,
-            SesionActual sesion) {
+    @Autowired
+    public ViajeController(ViajeService viajeService, ServicioService servicioService,
+            AbonoService abonoService, TareaService tareaService) {
         this.viajeService = viajeService;
         this.servicioService = servicioService;
         this.abonoService = abonoService;
-        this.sesion = sesion;
+        this.tareaService = tareaService;
     }
 
-    // ---------- Viajes ----------
-
-    @PostMapping("/viajes")
-    @ResponseStatus(HttpStatus.CREATED)
-    @Operation(summary = "Crear viaje (queda COTIZADO)")
-    public ViajeDetalle crear(@Valid @RequestBody ViajeRequest req) {
-        return viajeService.crear(req, sesion.usuarioId());
+    // Create: el viaje nace COTIZADO
+    @PostMapping
+    public ResponseEntity<?> create(@RequestBody Viaje viaje) {
+        try {
+            return ResponseEntity.ok(viajeService.create(viaje));
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(e.getMessage());
+        }
     }
 
-    @GetMapping("/viajes")
-    @Operation(summary = "Listar viajes", description = "Filtros opcionales por estado, cliente y asesor.")
-    public List<ViajeItem> listar(@RequestParam(required = false) EstadoViaje estado,
-            @RequestParam(required = false) Long clienteId, @RequestParam(required = false) Long asesorId) {
-        return viajeService.listar(estado, clienteId, asesorId);
+    // Read (All)
+    @GetMapping
+    public ResponseEntity<?> getAll() {
+        return ResponseEntity.ok(viajeService.getAll());
     }
 
-    @GetMapping("/viajes/{id}")
-    @Operation(summary = "Ver un viaje completo con su resumen calculado",
-            description = "Total, abonado, saldo, ganancia, fechas y estado mostrado se calculan; no se guardan.")
-    public ViajeDetalle obtener(@PathVariable Long id) {
-        return viajeService.obtener(id);
+    // Read (By ID)
+    @GetMapping("/{id}")
+    public ResponseEntity<?> getById(@PathVariable Integer id) {
+        Optional<Viaje> optionalViaje = viajeService.getById(id);
+        if (optionalViaje.isEmpty()) {
+            return ResponseEntity.notFound().build();
+        }
+        return ResponseEntity.ok(optionalViaje.get());
     }
 
-    @PutMapping("/viajes/{id}")
-    @Operation(summary = "Editar datos generales del viaje")
-    public ViajeDetalle actualizar(@PathVariable Long id, @Valid @RequestBody ViajeUpdateRequest req) {
-        return viajeService.actualizar(id, req, sesion.usuarioId());
+    // Update
+    @PutMapping("/{id}")
+    public ResponseEntity<?> update(@PathVariable Integer id, @RequestBody Viaje viaje) {
+        try {
+            Optional<Viaje> optionalViaje = viajeService.update(id, viaje);
+            if (optionalViaje.isEmpty()) {
+                return ResponseEntity.notFound().build();
+            }
+            return ResponseEntity.ok(optionalViaje.get());
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(e.getMessage());
+        }
     }
 
-    @PutMapping("/viajes/{id}/pasajeros")
-    @Operation(summary = "Reemplazar los pasajeros del viaje")
-    public ViajeDetalle pasajeros(@PathVariable Long id, @Valid @RequestBody PasajerosRequest req) {
-        return viajeService.reemplazarPasajeros(id, req.pasajeroIds(), sesion.usuarioId());
+    // Resumen calculado: total, abonado, saldo, ganancia, fechas y estado
+    @GetMapping("/{id}/resumen")
+    public ResponseEntity<?> resumen(@PathVariable Integer id) {
+        try {
+            return ResponseEntity.ok(viajeService.resumen(id));
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND).body(e.getMessage());
+        }
     }
 
-    @PostMapping("/viajes/{id}/confirmar")
-    @Operation(summary = "Confirmar el viaje y generar sus tareas automáticas",
-            description = "Si falta algo responde 422 con la lista completa de lo que falta.")
-    public ConfirmacionResponse confirmar(@PathVariable Long id) {
-        return viajeService.confirmar(id, sesion.usuarioId());
+    // Confirmar: responde las tareas automáticas que se crearon
+    @PostMapping("/{id}/confirmar")
+    public ResponseEntity<?> confirmar(@PathVariable Integer id) {
+        try {
+            return ResponseEntity.ok(viajeService.confirmar(id));
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(e.getMessage());
+        }
     }
 
-    @PostMapping("/viajes/{id}/cancelar")
-    @Operation(summary = "Cancelar el viaje", description = "Cancela sus tareas automáticas pendientes. Los abonos se conservan.")
-    public ViajeDetalle cancelar(@PathVariable Long id) {
-        return viajeService.cancelar(id, sesion.usuarioId());
+    // Cancelar
+    @PostMapping("/{id}/cancelar")
+    public ResponseEntity<?> cancelar(@PathVariable Integer id) {
+        try {
+            return ResponseEntity.ok(viajeService.cancelar(id));
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(e.getMessage());
+        }
     }
 
-    // ---------- Servicios ----------
+    // --- Pasajeros del viaje ---
 
-    @PostMapping("/viajes/{id}/servicios")
-    @ResponseStatus(HttpStatus.CREATED)
-    @Operation(summary = "Agregar un servicio al viaje",
-            description = "HOTEL exige inicio y fin; TRASLADO exige inicio; VUELO no lleva fechas (salen de sus segmentos).")
-    public ServicioResponse crearServicio(@PathVariable Long id, @Valid @RequestBody ServicioRequest req) {
-        return servicioService.crear(id, req, sesion.usuarioId());
+    @GetMapping("/{id}/pasajeros")
+    public ResponseEntity<?> getPasajeros(@PathVariable Integer id) {
+        return ResponseEntity.ok(viajeService.getPasajeros(id));
     }
 
-    @PutMapping("/servicios/{id}")
-    @Operation(summary = "Editar un servicio")
-    public ServicioResponse actualizarServicio(@PathVariable Long id, @Valid @RequestBody ServicioRequest req) {
-        return servicioService.actualizar(id, req, sesion.usuarioId());
+    @PostMapping("/{id}/pasajeros/{idPasajero}")
+    public ResponseEntity<?> addPasajero(@PathVariable Integer id, @PathVariable Integer idPasajero) {
+        try {
+            return ResponseEntity.ok(viajeService.addPasajero(id, idPasajero));
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(e.getMessage());
+        }
     }
 
-    @PatchMapping("/servicios/{id}/costo-real")
-    @Operation(summary = "Registrar el costo real pagado al proveedor")
-    public ServicioResponse costoReal(@PathVariable Long id, @Valid @RequestBody CostoRealRequest req) {
-        return servicioService.registrarCostoReal(id, req.costoReal());
+    @DeleteMapping("/{id}/pasajeros/{idPasajero}")
+    public ResponseEntity<?> removePasajero(@PathVariable Integer id, @PathVariable Integer idPasajero) {
+        try {
+            return ResponseEntity.ok(viajeService.removePasajero(id, idPasajero));
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(e.getMessage());
+        }
     }
 
-    @DeleteMapping("/servicios/{id}")
-    @ResponseStatus(HttpStatus.NO_CONTENT)
-    @Operation(summary = "Eliminar un servicio con sus trayectos")
-    public void eliminarServicio(@PathVariable Long id) {
-        servicioService.eliminar(id, sesion.usuarioId());
+    // --- Servicios del viaje ---
+
+    @GetMapping("/{id}/servicios")
+    public ResponseEntity<?> getServicios(@PathVariable Integer id) {
+        return ResponseEntity.ok(servicioService.getByViaje(id));
     }
 
-    // ---------- Trayectos ----------
-
-    @PostMapping("/servicios/{id}/trayectos")
-    @ResponseStatus(HttpStatus.CREATED)
-    @Operation(summary = "Agregar un trayecto con sus segmentos a un vuelo",
-            description = "Horas en hora local de cada aeropuerto, como en el tiquete. Se guardan en UTC.")
-    public TrayectoResponse crearTrayecto(@PathVariable Long id, @Valid @RequestBody TrayectoRequest req) {
-        return servicioService.crearTrayecto(id, req, sesion.usuarioId());
+    @PostMapping("/{id}/servicios")
+    public ResponseEntity<?> createServicio(@PathVariable Integer id, @RequestBody Servicio servicio) {
+        try {
+            return ResponseEntity.ok(servicioService.create(id, servicio));
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(e.getMessage());
+        }
     }
 
-    @PutMapping("/trayectos/{id}")
-    @Operation(summary = "Reemplazar los segmentos de un trayecto")
-    public TrayectoResponse actualizarTrayecto(@PathVariable Long id, @Valid @RequestBody TrayectoRequest req) {
-        return servicioService.actualizarTrayecto(id, req, sesion.usuarioId());
+    // --- Abonos del viaje ---
+
+    @GetMapping("/{id}/abonos")
+    public ResponseEntity<?> getAbonos(@PathVariable Integer id) {
+        return ResponseEntity.ok(abonoService.getByViaje(id));
     }
 
-    @DeleteMapping("/trayectos/{id}")
-    @ResponseStatus(HttpStatus.NO_CONTENT)
-    @Operation(summary = "Eliminar un trayecto")
-    public void eliminarTrayecto(@PathVariable Long id) {
-        servicioService.eliminarTrayecto(id, sesion.usuarioId());
+    @PostMapping("/{id}/abonos")
+    public ResponseEntity<?> createAbono(@PathVariable Integer id, @RequestBody Abono abono) {
+        try {
+            return ResponseEntity.ok(abonoService.create(id, abono));
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(e.getMessage());
+        }
     }
 
-    // ---------- Abonos ----------
-
-    @PostMapping("/viajes/{id}/abonos")
-    @ResponseStatus(HttpStatus.CREATED)
-    @Operation(summary = "Registrar un abono", description = "No puede superar el saldo. Si queda en 0, el cobro se completa solo.")
-    public AbonoResponse crearAbono(@PathVariable Long id, @Valid @RequestBody AbonoRequest req) {
-        return abonoService.crear(id, req, sesion.usuarioId());
+    @DeleteMapping("/abonos/{idAbono}")
+    public ResponseEntity<?> deleteAbono(@PathVariable Integer idAbono) {
+        boolean deleted = abonoService.delete(idAbono);
+        return deleted ? ResponseEntity.ok().build() : ResponseEntity.notFound().build();
     }
 
-    @GetMapping("/viajes/{id}/abonos")
-    @Operation(summary = "Listar los abonos del viaje con su saldo")
-    public AbonosViaje abonos(@PathVariable Long id) {
-        return abonoService.listar(id);
-    }
+    // --- Tareas del viaje ---
 
-    @DeleteMapping("/abonos/{id}")
-    @SoloAdmin
-    @ResponseStatus(HttpStatus.NO_CONTENT)
-    @Operation(summary = "Eliminar un abono para corregir un error (ADMIN)")
-    public void eliminarAbono(@PathVariable Long id) {
-        abonoService.eliminar(id, sesion.usuarioId());
+    @GetMapping("/{id}/tareas")
+    public ResponseEntity<?> getTareas(@PathVariable Integer id) {
+        return ResponseEntity.ok(tareaService.getByViaje(id));
     }
 }

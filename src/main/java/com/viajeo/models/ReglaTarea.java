@@ -1,74 +1,86 @@
 package com.viajeo.models;
 
-import com.viajeo.models.enums.TipoTarea;
-import com.viajeo.models.enums.UnidadTiempo;
-
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
-import jakarta.persistence.EnumType;
-import jakarta.persistence.Enumerated;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 
-/** Cuándo vence cada tipo de tarea automática respecto a su evento. */
 @Entity
 @Table(name = "reglas_tarea")
 public class ReglaTarea {
-
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
-    private Long id;
+    private Integer id;
 
-    @Enumerated(EnumType.STRING)
     @Column(name = "tipo_tarea", nullable = false, unique = true)
-    private TipoTarea tipoTarea;
+    private String tipoTarea;
 
-    /**
-     * Negativo = antes del evento; positivo = después.
-     * Para CHECKIN es el valor por defecto de aerolíneas nuevas.
-     */
     @Column(nullable = false)
-    private int desplazamiento;
+    private Integer desplazamiento;
 
-    @Enumerated(EnumType.STRING)
     @Column(nullable = false)
-    private UnidadTiempo unidad;
+    private String unidad;
 
-    @Column(length = 255)
     private String descripcion;
 
-    /** Si está inactiva no genera tareas. */
     @Column(nullable = false)
-    private boolean activa = true;
+    private Boolean activa = true;
 
+    // Constructor por defecto (necesario para JPA y Jackson)
     public ReglaTarea() {
     }
 
-    public ReglaTarea(TipoTarea tipoTarea, int desplazamiento, UnidadTiempo unidad, String descripcion) {
-        this.tipoTarea = tipoTarea;
-        this.desplazamiento = desplazamiento;
-        this.unidad = unidad;
-        this.descripcion = descripcion;
-        this.activa = true;
+    // --- Getters ---
+
+    public Integer getId() {
+        return id;
     }
 
-    public Long getId() { return id; }
-    public void setId(Long id) { this.id = id; }
+    public String getTipoTarea() {
+        return tipoTarea;
+    }
 
-    public TipoTarea getTipoTarea() { return tipoTarea; }
-    public void setTipoTarea(TipoTarea tipoTarea) { this.tipoTarea = tipoTarea; }
+    public Integer getDesplazamiento() {
+        return desplazamiento;
+    }
 
-    public int getDesplazamiento() { return desplazamiento; }
-    public void setDesplazamiento(int desplazamiento) { this.desplazamiento = desplazamiento; }
+    public String getUnidad() {
+        return unidad;
+    }
 
-    public UnidadTiempo getUnidad() { return unidad; }
-    public void setUnidad(UnidadTiempo unidad) { this.unidad = unidad; }
+    public String getDescripcion() {
+        return descripcion;
+    }
 
-    public String getDescripcion() { return descripcion; }
-    public void setDescripcion(String descripcion) { this.descripcion = descripcion; }
+    public Boolean getActiva() {
+        return activa;
+    }
 
-    public boolean isActiva() { return activa; }
-    public void setActiva(boolean activa) { this.activa = activa; }
+    // --- Setters ---
+
+    public void setId(Integer id) {
+        this.id = id;
+    }
+
+    public void setTipoTarea(String tipoTarea) {
+        this.tipoTarea = tipoTarea;
+    }
+
+    public void setDesplazamiento(Integer desplazamiento) {
+        this.desplazamiento = desplazamiento;
+    }
+
+    public void setUnidad(String unidad) {
+        this.unidad = unidad;
+    }
+
+    public void setDescripcion(String descripcion) {
+        this.descripcion = descripcion;
+    }
+
+    public void setActiva(Boolean activa) {
+        this.activa = activa;
+    }
 }

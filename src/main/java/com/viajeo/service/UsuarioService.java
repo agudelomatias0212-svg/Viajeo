@@ -1,88 +1,112 @@
 package com.viajeo.service;
 
 import java.util.List;
+import java.util.Optional;
 
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 
-import com.viajeo.controller.UsuarioDto.CambioContrasenaRequest;
-import com.viajeo.controller.UsuarioDto.UsuarioResponse;
 import com.viajeo.models.Usuario;
-import com.viajeo.models.enums.Rol;
 import com.viajeo.repository.UsuarioRepository;
 
 @Service
 public class UsuarioService {
+    private static final List<String> ROLES = List.of("ADMINISTRADOR", "ASESOR");
 
-    private final UsuarioRepository usuarioRepo;
-    private final ContrasenaService contrasenaService;
+    private final UsuarioRepository usuarioRepository;
+    private final PasswordEncoder passwordEncoder;
 
-    public UsuarioService(UsuarioRepository usuarioRepo, ContrasenaService contrasenaService) {
-        this.usuarioRepo = usuarioRepo;
-        this.contrasenaService = contrasenaService;
+    @Autowired
+    public UsuarioService(UsuarioRepository usuarioRepository, PasswordEncoder passwordEncoder) {
+        this.usuarioRepository = usuarioRepository;
+        this.passwordEncoder = passwordEncoder;
     }
 
-    /** Uso interno de otros services. */
-    public Usuario buscar(Long id) {
-        return usuarioRepo.findById(id).orElseThrow(() -> ApiException.noEncontrado("No existe el usuario " + id));
-    }
-
-    @Transactional(readOnly = true)
-    public List<UsuarioResponse> listar(Boolean activo) {
-        List<Usuario> usuarios = activo == null
-                ? usuarioRepo.findAllByOrderByNombresAscApellidosAsc()
-                : usuarioRepo.findByActivoOrderByNombresAscApellidosAsc(activo);
-        return usuarios.stream().map(UsuarioResponse::de).toList();
-    }
-
-    @Transactional(readOnly = true)
-    public UsuarioResponse obtener(Long id) {
-        return UsuarioResponse.de(buscar(id));
-    }
-
-    @Transactional
-    public UsuarioResponse activar(Long id) {
-        Usuario usuario = buscar(id);
+    // Registro: la contraseña se guarda encriptada con BCrypt y el rol siempre empieza en ASESOR.
+    public Usuario create(Usuario usuario) {
+        validar(usuario);
+        validarContrasena(usuario.getContrasena());
+        usuario.setEmail(usuario.getEmail().trim().toLowerCase());
+        if (usuarioRepository.findByEmail(usuario.getEmail()).isPresent()) {
+            throw new IllegalArgumentException("Ya existe un usuario con ese email");
+        }
+        usuario.setId(null);
+        usuario.setContrasena(passwordEncoder.encode(usuario.getContrasena()));
+        usuario.setRol("ASESOR");
         usuario.setActivo(true);
-        return UsuarioResponse.de(usuario);
+        usuario.setFechaCreacion(Utilidades.ahora());
+        return usuarioRepository.create(usuario);
     }
 
-    @Transactional
-    public UsuarioResponse desactivar(Long id, Long quienLoHace) {
-        Usuario usuario = buscar(id);
-        if (usuario.getId().equals(quienLoHace)) {
-            throw ApiException.regla("AUTO_DESACTIVACION", "No puedes desactivar tu propia cuenta");
+    // Login: devuelve el usuario solo si el email existe y la contraseña coincide con la encriptada.
+    public Optional<Usuario> login(String email, String contrasena) {
+        if (Utilidades.vacio(email) || Utilidades.vacio(contrasena)) {
+            return Optional.empty();
         }
-        protegerUltimoAdministrador(usuario);
-        usuario.setActivo(false);
-        return UsuarioResponse.de(usuario);
-    }
-
-    @Transactional
-    public UsuarioResponse cambiarRol(Long id, Rol nuevoRol) {
-        Usuario usuario = buscar(id);
-        if (nuevoRol != Rol.ADMINISTRADOR) {
-            protegerUltimoAdministrador(usuario);
+        Optional<Usuario> optionalUsuario = usuarioRepository.findByEmail(email.trim().toLowerCase());
+        if (optionalUsuario.isPresent() && passwordEncoder.matches(contrasena, optionalUsuario.get().getContrasena())) {
+            return optionalUsuario;
         }
-        usuario.setRol(nuevoRol);
-        return UsuarioResponse.de(usuario);
+        return Optional.empty();
     }
 
-    /** Única forma de cambiar la contraseña: nunca se vuelve a cifrar al editar otros datos. */
-    @Transactional
-    public void cambiarContrasena(Long usuarioId, CambioContrasenaRequest req) {
-        Usuario usuario = buscar(usuarioId);
-        if (!contrasenaService.coincide(req.contrasenaActual(), usuario.getContrasena())) {
-            throw ApiException.regla("CONTRASENA_INCORRECTA", "La contraseña actual no es correcta");
+    public List<Usuario> getAll() {
+        return usuarioRepository.findAll();
+    }
+
+    public Optional<Usuario> getById(Integer id) {
+        return usuarioRepository.findById(id);
+    }
+
+    public Optional<Usuario> update(Integer id, Usuario usuario) {
+        Optional<Usuario> optionalActual = usuarioRepository.findById(id);
+        if (optionalActual.isEmpty()) {
+            return Optional.empty();
         }
-        usuario.setContrasena(contrasenaService.cifrar(req.contrasenaNueva()));
+        Usuario actual = optionalActual.get();
+        validar(usuario);
+        usuario.setEmail(usuario.getEmail().trim().toLowerCase());
+        Optional<Usuario> conEseEmail = usuarioRepository.findByEmail(usuario.getEmail());
+        if (conEseEmail.isPresent() && !conEseEmail.get().getId().equals(id)) {
+            throw new IllegalArgumentException("Ya existe un usuario con ese email");
+        }
+        if (usuario.getRol() == null) {
+            usuario.setRol(actual.getRol());
+        }
+        Utilidades.opcion(usuario.getRol(), "rol", ROLES);
+        if (usuario.getActivo() == null) {
+            usuario.setActivo(actual.getActivo());
+        }
+        // Si no envían contraseña nueva se conserva la que ya estaba encriptada.
+        if (Utilidades.vacio(usuario.getContrasena())) {
+            usuario.setContrasena(actual.getContrasena());
+        } else {
+            validarContrasena(usuario.getContrasena());
+            usuario.setContrasena(passwordEncoder.encode(usuario.getContrasena()));
+        }
+        usuario.setId(id);
+        usuario.setFechaCreacion(actual.getFechaCreacion());
+        return Optional.of(usuarioRepository.update(usuario));
     }
 
-    /** El sistema nunca puede quedar sin un administrador activo. */
-    private void protegerUltimoAdministrador(Usuario usuario) {
-        boolean esAdminActivo = usuario.getRol() == Rol.ADMINISTRADOR && usuario.isActivo();
-        if (esAdminActivo && usuarioRepo.countByRolAndActivoTrue(Rol.ADMINISTRADOR) <= 1) {
-            throw ApiException.regla("ULTIMO_ADMINISTRADOR", "No se puede dejar el sistema sin un administrador activo");
+    public boolean delete(Integer id) {
+        return usuarioRepository.delete(id);
+    }
+
+    private void validar(Usuario usuario) {
+        Utilidades.requerido(usuario.getNombres(), "nombres");
+        Utilidades.requerido(usuario.getApellidos(), "apellidos");
+        Utilidades.requerido(usuario.getEmail(), "email");
+        if (!usuario.getEmail().contains("@")) {
+            throw new IllegalArgumentException("El email no es válido");
+        }
+    }
+
+    // BCrypt solo usa los primeros 72 caracteres, por eso se limita el largo.
+    private void validarContrasena(String contrasena) {
+        if (contrasena == null || contrasena.length() < 8 || contrasena.length() > 60) {
+            throw new IllegalArgumentException("La contraseña debe tener entre 8 y 60 caracteres");
         }
     }
 }

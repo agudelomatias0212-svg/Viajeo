@@ -7,51 +7,70 @@ import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 
-/** Aerolínea, con las horas antes del vuelo en que se habilita el check-in (RF35). */
 @Entity
 @Table(name = "aerolineas")
 public class Aerolinea {
-
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
-    private Long id;
+    private Integer id;
 
-    @Column(nullable = false, unique = true, length = 80)
+    @Column(nullable = false, unique = true)
     private String nombre;
 
-    /** Ej.: AV, CM, LA. */
-    @Column(name = "codigo_iata", unique = true, length = 2)
+    @Column(name = "codigo_iata", unique = true)
     private String codigoIata;
 
-    /** Horas antes del vuelo en que se habilita el check-in. */
     @Column(name = "horas_checkin", nullable = false)
-    private int horasCheckin;
+    private Integer horasCheckin;
 
     @Column(nullable = false)
-    private boolean activa = true;
+    private Boolean activa = true;
 
+    // Constructor por defecto (necesario para JPA y Jackson)
     public Aerolinea() {
     }
 
-    public Aerolinea(String nombre, String codigoIata, int horasCheckin) {
-        this.nombre = nombre;
-        this.codigoIata = codigoIata;
-        this.horasCheckin = horasCheckin;
-        this.activa = true;
+    // --- Getters ---
+
+    public Integer getId() {
+        return id;
     }
 
-    public Long getId() { return id; }
-    public void setId(Long id) { this.id = id; }
+    public String getNombre() {
+        return nombre;
+    }
 
-    public String getNombre() { return nombre; }
-    public void setNombre(String nombre) { this.nombre = nombre; }
+    public String getCodigoIata() {
+        return codigoIata;
+    }
 
-    public String getCodigoIata() { return codigoIata; }
-    public void setCodigoIata(String codigoIata) { this.codigoIata = codigoIata; }
+    public Integer getHorasCheckin() {
+        return horasCheckin;
+    }
 
-    public int getHorasCheckin() { return horasCheckin; }
-    public void setHorasCheckin(int horasCheckin) { this.horasCheckin = horasCheckin; }
+    public Boolean getActiva() {
+        return activa;
+    }
 
-    public boolean isActiva() { return activa; }
-    public void setActiva(boolean activa) { this.activa = activa; }
+    // --- Setters ---
+
+    public void setId(Integer id) {
+        this.id = id;
+    }
+
+    public void setNombre(String nombre) {
+        this.nombre = nombre;
+    }
+
+    public void setCodigoIata(String codigoIata) {
+        this.codigoIata = codigoIata;
+    }
+
+    public void setHorasCheckin(Integer horasCheckin) {
+        this.horasCheckin = horasCheckin;
+    }
+
+    public void setActiva(Boolean activa) {
+        this.activa = activa;
+    }
 }

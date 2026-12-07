@@ -1,233 +1,265 @@
 package com.viajeo.service;
 
-import java.math.BigDecimal;
-import java.time.Clock;
-import java.time.Duration;
-import java.time.Instant;
-import java.time.LocalTime;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
-import java.util.EnumMap;
-import java.util.HashSet;
 import java.util.List;
-import java.util.Map;
-import java.util.Set;
+import java.util.Optional;
 
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 
-import com.viajeo.Zonas;
+import com.viajeo.models.Aerolinea;
+import com.viajeo.models.Aeropuerto;
+import com.viajeo.models.Cliente;
 import com.viajeo.models.ReglaTarea;
 import com.viajeo.models.SegmentoVuelo;
 import com.viajeo.models.Servicio;
 import com.viajeo.models.Tarea;
 import com.viajeo.models.Trayecto;
-import com.viajeo.models.Usuario;
 import com.viajeo.models.Viaje;
-import com.viajeo.models.enums.EstadoTarea;
-import com.viajeo.models.enums.EstadoViaje;
-import com.viajeo.models.enums.OrigenTarea;
-import com.viajeo.models.enums.TipoServicio;
-import com.viajeo.models.enums.TipoTarea;
-import com.viajeo.models.enums.TipoTrayecto;
-import com.viajeo.models.enums.TipoVenta;
-import com.viajeo.models.enums.UnidadTiempo;
+import com.viajeo.repository.AerolineaRepository;
+import com.viajeo.repository.AeropuertoRepository;
+import com.viajeo.repository.ClienteRepository;
 import com.viajeo.repository.ReglaTareaRepository;
+import com.viajeo.repository.SegmentoVueloRepository;
+import com.viajeo.repository.ServicioRepository;
 import com.viajeo.repository.TareaRepository;
+import com.viajeo.repository.TrayectoRepository;
 
-/**
- * Motor de tareas automáticas (Funcionalidad 2).
- *
- * Tiene UNA sola operación: sincronizar las tareas de un viaje. Los demás services la
- * llaman cada vez que algo del viaje cambia. Se puede ejecutar las veces que sea sin
- * duplicar tareas, porque cada tarea automática tiene una clave única (clave_origen).
- */
+// Funcionalidad 2: tareas automáticas.
+// Tiene una sola operación, sincronizar, que deja las tareas de un viaje como deben estar.
+// Se puede ejecutar muchas veces sin duplicar tareas, porque cada tarea automática tiene
+// una clave única (clave_origen), por ejemplo "CHECKIN:TRAYECTO:12".
 @Service
 public class MotorTareasService {
+    private final TareaRepository tareaRepository;
+    private final ReglaTareaRepository reglaTareaRepository;
+    private final ServicioRepository servicioRepository;
+    private final TrayectoRepository trayectoRepository;
+    private final SegmentoVueloRepository segmentoRepository;
+    private final AerolineaRepository aerolineaRepository;
+    private final AeropuertoRepository aeropuertoRepository;
+    private final ClienteRepository clienteRepository;
+    private final CalculoViajeService calculoViajeService;
 
-    /** Hora del día en que vence el cobro del saldo (hora de Bogotá). */
-    private static final LocalTime HORA_COBRO = LocalTime.of(9, 0);
-
-    private final TareaRepository tareaRepo;
-    private final ReglaTareaRepository reglaRepo;
-    private final CalculoViajeService calculo;
-    private final Clock reloj;
-
-    public MotorTareasService(TareaRepository tareaRepo, ReglaTareaRepository reglaRepo,
-            CalculoViajeService calculo, Clock reloj) {
-        this.tareaRepo = tareaRepo;
-        this.reglaRepo = reglaRepo;
-        this.calculo = calculo;
-        this.reloj = reloj;
+    @Autowired
+    public MotorTareasService(TareaRepository tareaRepository, ReglaTareaRepository reglaTareaRepository,
+            ServicioRepository servicioRepository, TrayectoRepository trayectoRepository,
+            SegmentoVueloRepository segmentoRepository, AerolineaRepository aerolineaRepository,
+            AeropuertoRepository aeropuertoRepository, ClienteRepository clienteRepository,
+            CalculoViajeService calculoViajeService) {
+        this.tareaRepository = tareaRepository;
+        this.reglaTareaRepository = reglaTareaRepository;
+        this.servicioRepository = servicioRepository;
+        this.trayectoRepository = trayectoRepository;
+        this.segmentoRepository = segmentoRepository;
+        this.aerolineaRepository = aerolineaRepository;
+        this.aeropuertoRepository = aeropuertoRepository;
+        this.clienteRepository = clienteRepository;
+        this.calculoViajeService = calculoViajeService;
     }
 
-    /** Una tarea que debería existir según el estado actual del viaje. */
-    private record Esperada(String clave, ReglaTarea regla, Instant vence, String titulo) {
-    }
-
-    /**
-     * Deja las tareas automáticas del viaje como deben estar.
-     *
-     * @param actor quien hizo el cambio (se usa cuando el cobro se completa solo); puede ser null
-     * @return las tareas creadas en esta ejecución
-     */
-    @Transactional
-    public List<Tarea> sincronizar(Viaje viaje, Usuario actor) {
-        Instant ahora = reloj.instant();
-        List<Tarea> pendientes = tareaRepo.findByViajeIdAndOrigenAndEstado(
-                viaje.getId(), OrigenTarea.AUTOMATICA, EstadoTarea.PENDIENTE);
-
-        // Paso 1: viaje cancelado -> se cancelan sus automáticas pendientes.
-        if (viaje.getEstado() == EstadoViaje.CANCELADO) {
-            pendientes.forEach(t -> t.setEstado(EstadoTarea.CANCELADA));
-            return List.of();
-        }
-        // Paso 2: un viaje cotizado todavía no genera tareas.
-        if (viaje.getEstado() == EstadoViaje.COTIZADO) {
-            return List.of();
-        }
-
-        // Paso 3: lista de tareas que deberían existir (solo con reglas activas).
-        BigDecimal saldo = calculo.saldo(viaje);
-        List<Esperada> esperadas = armarEsperadas(viaje, saldo);
-
-        // Pasos 4 y 5: crear las que faltan y actualizar las que ya existen.
+    // idUsuario es quien hizo el cambio (se usa cuando el cobro se completa solo); puede ser null.
+    // Devuelve las tareas que se crearon en esta ejecución.
+    public List<Tarea> sincronizar(Viaje viaje, Integer idUsuario) {
+        LocalDateTime ahora = Utilidades.ahora();
         List<Tarea> creadas = new ArrayList<>();
-        Set<String> claves = new HashSet<>();
-        for (Esperada esperada : esperadas) {
-            claves.add(esperada.clave());
-            // Si el vencimiento ya pasó, vence ahora para que aparezca como urgente.
-            boolean yaPaso = esperada.vence().isBefore(ahora);
-            Instant vence = yaPaso ? ahora : esperada.vence();
 
-            Tarea tarea = tareaRepo.findByClaveOrigen(esperada.clave()).orElse(null);
-            if (tarea == null) {
-                tarea = new Tarea();
-                tarea.setOrigen(OrigenTarea.AUTOMATICA);
-                tarea.setClaveOrigen(esperada.clave());
-                tarea.setRegla(esperada.regla());
-                tarea.setViaje(viaje);
-                tarea.setResponsable(viaje.getAsesor());
-                tarea.setTitulo(esperada.titulo());
-                tarea.setVenceEn(vence);
-                tarea.setEstado(EstadoTarea.PENDIENTE);
-                creadas.add(tareaRepo.save(tarea));
-            } else if (tarea.getEstado() == EstadoTarea.PENDIENTE) {
-                tarea.setTitulo(esperada.titulo());
-                // Una tarea que ya estaba vencida conserva su hora: no "rejuvenece" con cada cambio.
-                boolean yaEstabaVencida = !tarea.getVenceEn().isAfter(ahora);
-                if (!(yaPaso && yaEstabaVencida)) {
-                    tarea.setVenceEn(vence);
-                }
-            } else if (tarea.getEstado() == EstadoTarea.CANCELADA
-                    || esperada.regla().getTipoTarea() == TipoTarea.COBRAR_SALDO) {
-                // Vuelve a aplicar (ej. se reactivó la regla) o el viaje volvió a tener saldo: se reabre.
-                tarea.setEstado(EstadoTarea.PENDIENTE);
-                tarea.setTitulo(esperada.titulo());
-                tarea.setVenceEn(vence);
-                tarea.setCompletadaPor(null);
-                tarea.setCompletadaEn(null);
+        // Tareas automáticas del viaje que siguen pendientes.
+        List<Tarea> pendientes = new ArrayList<>();
+        for (Tarea tarea : tareaRepository.findByIdViaje(viaje.getId())) {
+            if (tarea.getOrigen().equals("AUTOMATICA") && tarea.getEstado().equals("PENDIENTE")) {
+                pendientes.add(tarea);
             }
-            // Cualquier otra tarea COMPLETADA no se toca.
         }
 
-        // Paso 6: pendientes que ya no deberían existir.
+        // Paso 1: si el viaje se canceló, se cancelan sus tareas automáticas pendientes.
+        if (viaje.getEstado().equals("CANCELADO")) {
+            for (Tarea tarea : pendientes) {
+                tarea.setEstado("CANCELADA");
+                tareaRepository.update(tarea);
+            }
+            return creadas;
+        }
+
+        // Paso 2: un viaje cotizado todavía no genera tareas.
+        if (viaje.getEstado().equals("COTIZADO")) {
+            return creadas;
+        }
+
+        // Paso 3: lista de las tareas que deberían existir según el viaje como está hoy.
+        double saldo = calculoViajeService.saldo(viaje);
+        List<Tarea> esperadas = armarEsperadas(viaje, saldo);
+
+        // Pasos 4 y 5: se crean las que faltan y se actualizan las que ya existen.
+        List<String> claves = new ArrayList<>();
+        for (Tarea esperada : esperadas) {
+            claves.add(esperada.getClaveOrigen());
+            // Si la fecha ya pasó, la tarea vence ahora para que aparezca como urgente.
+            boolean yaPaso = esperada.getVenceEn().isBefore(ahora);
+            LocalDateTime vence = yaPaso ? ahora : esperada.getVenceEn();
+
+            Optional<Tarea> optionalTarea = tareaRepository.findByClaveOrigen(esperada.getClaveOrigen());
+            if (optionalTarea.isEmpty()) {
+                esperada.setVenceEn(vence);
+                esperada.setFechaCreacion(ahora);
+                creadas.add(tareaRepository.create(esperada));
+            } else {
+                Tarea tarea = optionalTarea.get();
+                boolean esCobro = tarea.getClaveOrigen().startsWith("COBRAR_SALDO");
+                if (tarea.getEstado().equals("PENDIENTE")) {
+                    tarea.setTitulo(esperada.getTitulo());
+                    // Una tarea que ya estaba vencida conserva su hora: no "rejuvenece" con cada cambio.
+                    boolean yaEstabaVencida = !tarea.getVenceEn().isAfter(ahora);
+                    if (!(yaPaso && yaEstabaVencida)) {
+                        tarea.setVenceEn(vence);
+                    }
+                    tareaRepository.update(tarea);
+                } else if (tarea.getEstado().equals("CANCELADA") || esCobro) {
+                    // Vuelve a aplicar (por ejemplo, el viaje volvió a tener saldo): se reabre.
+                    tarea.setEstado("PENDIENTE");
+                    tarea.setTitulo(esperada.getTitulo());
+                    tarea.setVenceEn(vence);
+                    tarea.setCompletadaPor(null);
+                    tarea.setCompletadaEn(null);
+                    tareaRepository.update(tarea);
+                }
+                // Cualquier otra tarea COMPLETADA no se toca.
+            }
+        }
+
+        // Paso 6: tareas pendientes que ya no deberían existir.
         for (Tarea tarea : pendientes) {
             if (claves.contains(tarea.getClaveOrigen())) {
                 continue;
             }
-            boolean esCobro = tarea.getRegla() != null && tarea.getRegla().getTipoTarea() == TipoTarea.COBRAR_SALDO;
-            if (esCobro && saldo.signum() <= 0) {
-                tarea.setEstado(EstadoTarea.COMPLETADA); // el cliente terminó de pagar
-                tarea.setCompletadaPor(actor != null ? actor : viaje.getAsesor());
+            boolean esCobro = tarea.getClaveOrigen().startsWith("COBRAR_SALDO");
+            if (esCobro && saldo <= 0) {
+                // El cliente terminó de pagar: el cobro se completa solo.
+                tarea.setEstado("COMPLETADA");
+                tarea.setCompletadaPor(idUsuario != null ? idUsuario : viaje.getIdAsesor());
                 tarea.setCompletadaEn(ahora);
             } else {
-                tarea.setEstado(EstadoTarea.CANCELADA); // ej. se eliminó el traslado
+                // Por ejemplo, se eliminó el traslado: su tarea se cancela.
+                tarea.setEstado("CANCELADA");
             }
+            tareaRepository.update(tarea);
         }
         return creadas;
     }
 
-    private List<Esperada> armarEsperadas(Viaje viaje, BigDecimal saldo) {
-        Map<TipoTarea, ReglaTarea> reglas = new EnumMap<>(TipoTarea.class);
-        for (ReglaTarea regla : reglaRepo.findAll()) {
-            if (regla.isActiva()) {
-                reglas.put(regla.getTipoTarea(), regla);
-            }
+    // Recorre el viaje y arma las tareas que le corresponden. Solo se usan las reglas activas.
+    private List<Tarea> armarEsperadas(Viaje viaje, double saldo) {
+        List<Tarea> esperadas = new ArrayList<>();
+        String cliente = "";
+        Optional<Cliente> optionalCliente = clienteRepository.findById(viaje.getIdCliente());
+        if (optionalCliente.isPresent()) {
+            cliente = optionalCliente.get().getNombres() + " " + optionalCliente.get().getApellidos();
         }
-        String cliente = viaje.getCliente().getNombres() + " " + viaje.getCliente().getApellidos();
-        List<Esperada> esperadas = new ArrayList<>();
 
-        for (Servicio servicio : viaje.getServicios()) {
-            if (servicio.getTipo() == TipoServicio.VUELO) {
-                for (Trayecto trayecto : servicio.getTrayectos()) {
-                    if (trayecto.getSegmentos().isEmpty()) {
+        ReglaTarea reglaCheckin = reglaActiva("CHECKIN");
+        ReglaTarea reglaLlegada = reglaActiva("CONFIRMAR_LLEGADA");
+        ReglaTarea reglaHotel = reglaActiva("CONFIRMAR_HOTEL");
+        ReglaTarea reglaTraslado = reglaActiva("CONFIRMAR_TRASLADO");
+        ReglaTarea reglaCobro = reglaActiva("COBRAR_SALDO");
+        ReglaTarea reglaEntrega = reglaActiva("ENTREGAR_PAQUETE");
+
+        for (Servicio servicio : servicioRepository.findByIdViaje(viaje.getId())) {
+            if (servicio.getTipo().equals("VUELO")) {
+                for (Trayecto trayecto : trayectoRepository.findByIdServicio(servicio.getId())) {
+                    List<SegmentoVuelo> segmentos = segmentoRepository.findByIdTrayecto(trayecto.getId());
+                    if (segmentos.isEmpty()) {
                         continue;
                     }
-                    SegmentoVuelo primero = trayecto.getSegmentos().get(0);
-                    SegmentoVuelo ultimo = trayecto.getSegmentos().get(trayecto.getSegmentos().size() - 1);
-                    String ruta = primero.getOrigen().getCodigoIata() + "→" + ultimo.getDestino().getCodigoIata();
-                    String tipo = trayecto.getTipo().name().toLowerCase();
+                    SegmentoVuelo primero = segmentos.get(0);
+                    SegmentoVuelo ultimo = segmentos.get(segmentos.size() - 1);
+                    String ruta = primero.getOrigen() + "→" + ultimo.getDestino();
+                    String tipo = trayecto.getTipo().toLowerCase();
 
                     // Un solo check-in por trayecto, con las horas de la aerolínea del primer vuelo.
-                    ReglaTarea checkin = reglas.get(TipoTarea.CHECKIN);
-                    if (checkin != null) {
-                        Instant vence = primero.getSalidaUtc()
-                                .minus(Duration.ofHours(primero.getAerolinea().getHorasCheckin()));
-                        esperadas.add(new Esperada("CHECKIN:TRAYECTO:" + trayecto.getId(), checkin, vence,
-                                titulo("Check-in " + tipo + " " + primero.getNumeroVuelo() + " " + ruta, cliente)));
+                    if (reglaCheckin != null) {
+                        int horas = Math.abs(reglaCheckin.getDesplazamiento());
+                        Optional<Aerolinea> aerolinea = aerolineaRepository.findById(primero.getIdAerolinea());
+                        if (aerolinea.isPresent()) {
+                            horas = aerolinea.get().getHorasCheckin();
+                        }
+                        LocalDateTime salida = calculoViajeService.enHoraDeColombia(primero.getSalida(), primero.getOrigen());
+                        esperadas.add(nueva(viaje, reglaCheckin, "CHECKIN:TRAYECTO:" + trayecto.getId(),
+                                salida.minusHours(horas),
+                                "Check-in " + tipo + " " + primero.getNumeroVuelo() + " " + ruta, cliente));
                     }
-                    // La llegada se confirma en el destino final, no en la escala. Solo ida y regreso.
-                    ReglaTarea llegada = reglas.get(TipoTarea.CONFIRMAR_LLEGADA);
-                    if (llegada != null && trayecto.getTipo() != TipoTrayecto.TRAMO) {
-                        esperadas.add(new Esperada("CONFIRMAR_LLEGADA:TRAYECTO:" + trayecto.getId(), llegada,
-                                desplazar(ultimo.getLlegadaUtc(), llegada),
-                                titulo("Confirmar llegada a " + ultimo.getDestino().getCiudad() + " (" + tipo + ")", cliente)));
+
+                    // La llegada se confirma en el destino final, no en la escala. Solo en ida y regreso.
+                    if (reglaLlegada != null && !trayecto.getTipo().equals("TRAMO")) {
+                        String ciudad = ultimo.getDestino();
+                        Optional<Aeropuerto> aeropuerto = aeropuertoRepository.findById(ultimo.getDestino());
+                        if (aeropuerto.isPresent()) {
+                            ciudad = aeropuerto.get().getCiudad();
+                        }
+                        LocalDateTime llegada = calculoViajeService.enHoraDeColombia(ultimo.getLlegada(), ultimo.getDestino());
+                        esperadas.add(nueva(viaje, reglaLlegada, "CONFIRMAR_LLEGADA:TRAYECTO:" + trayecto.getId(),
+                                desplazar(llegada, reglaLlegada),
+                                "Confirmar llegada a " + ciudad + " (" + tipo + ")", cliente));
                     }
                 }
-            } else if (servicio.getTipo() == TipoServicio.HOTEL && servicio.getFechaInicio() != null) {
-                ReglaTarea regla = reglas.get(TipoTarea.CONFIRMAR_HOTEL);
-                if (regla != null) {
-                    esperadas.add(new Esperada("CONFIRMAR_HOTEL:SERVICIO:" + servicio.getId(), regla,
-                            desplazar(servicio.getFechaInicio().atZone(Zonas.BOGOTA).toInstant(), regla),
-                            titulo("Confirmar hotel: " + servicio.getDescripcion(), cliente)));
-                }
-            } else if (servicio.getTipo() == TipoServicio.TRASLADO && servicio.getFechaInicio() != null) {
-                ReglaTarea regla = reglas.get(TipoTarea.CONFIRMAR_TRASLADO);
-                if (regla != null) {
-                    esperadas.add(new Esperada("CONFIRMAR_TRASLADO:SERVICIO:" + servicio.getId(), regla,
-                            desplazar(servicio.getFechaInicio().atZone(Zonas.BOGOTA).toInstant(), regla),
-                            titulo("Confirmar traslado: " + servicio.getDescripcion(), cliente)));
-                }
+            } else if (servicio.getTipo().equals("HOTEL") && servicio.getFechaInicio() != null && reglaHotel != null) {
+                esperadas.add(nueva(viaje, reglaHotel, "CONFIRMAR_HOTEL:SERVICIO:" + servicio.getId(),
+                        desplazar(servicio.getFechaInicio(), reglaHotel),
+                        "Confirmar hotel: " + servicio.getDescripcion(), cliente));
+            } else if (servicio.getTipo().equals("TRASLADO") && servicio.getFechaInicio() != null && reglaTraslado != null) {
+                esperadas.add(nueva(viaje, reglaTraslado, "CONFIRMAR_TRASLADO:SERVICIO:" + servicio.getId(),
+                        desplazar(servicio.getFechaInicio(), reglaTraslado),
+                        "Confirmar traslado: " + servicio.getDescripcion(), cliente));
             }
         }
 
-        ReglaTarea cobro = reglas.get(TipoTarea.COBRAR_SALDO);
-        if (cobro != null && saldo.signum() > 0 && viaje.getFechaLimitePago() != null) {
-            Instant evento = viaje.getFechaLimitePago().atTime(HORA_COBRO).atZone(Zonas.BOGOTA).toInstant();
-            esperadas.add(new Esperada("COBRAR_SALDO:VIAJE:" + viaje.getId(), cobro, desplazar(evento, cobro),
-                    titulo("Cobrar saldo de " + CalculoViajeService.pesos(saldo) + " (" + viaje.getDestino() + ")", cliente)));
+        // Cobro del saldo: solo si todavía se debe plata. Vence a las 9:00 a. m.
+        if (reglaCobro != null && saldo > 0 && viaje.getFechaLimitePago() != null) {
+            LocalDateTime limite = viaje.getFechaLimitePago().atTime(9, 0);
+            esperadas.add(nueva(viaje, reglaCobro, "COBRAR_SALDO:VIAJE:" + viaje.getId(),
+                    desplazar(limite, reglaCobro),
+                    "Cobrar saldo de " + Utilidades.pesos(saldo) + " (" + viaje.getDestino() + ")", cliente));
         }
 
-        ReglaTarea entrega = reglas.get(TipoTarea.ENTREGAR_PAQUETE);
-        boolean llevaPaquete = viaje.getTipoVenta() == TipoVenta.PAQUETE || viaje.getTipoVenta() == TipoVenta.PLAN_TURISTICO;
-        if (entrega != null && llevaPaquete) {
-            calculo.inicio(viaje).ifPresent(inicio -> esperadas.add(
-                    new Esperada("ENTREGAR_PAQUETE:VIAJE:" + viaje.getId(), entrega, desplazar(inicio, entrega),
-                            titulo("Entregar paquete " + viaje.getDestino(), cliente))));
+        // Entrega del paquete: solo en paquetes y planes turísticos, contando desde el inicio del viaje.
+        boolean llevaPaquete = viaje.getTipoVenta().equals("PAQUETE") || viaje.getTipoVenta().equals("PLAN_TURISTICO");
+        LocalDateTime inicio = calculoViajeService.inicio(viaje);
+        if (reglaEntrega != null && llevaPaquete && inicio != null) {
+            esperadas.add(nueva(viaje, reglaEntrega, "ENTREGAR_PAQUETE:VIAJE:" + viaje.getId(),
+                    desplazar(inicio, reglaEntrega),
+                    "Entregar paquete " + viaje.getDestino(), cliente));
         }
         return esperadas;
     }
 
-    /** Vencimiento = evento + desplazamiento de la regla (negativo = antes). */
-    private Instant desplazar(Instant evento, ReglaTarea regla) {
-        Duration desplazamiento = regla.getUnidad() == UnidadTiempo.HORAS
-                ? Duration.ofHours(regla.getDesplazamiento())
-                : Duration.ofDays(regla.getDesplazamiento());
-        return evento.plus(desplazamiento);
+    // Devuelve la regla de ese tipo si existe y está activa; si no, null.
+    private ReglaTarea reglaActiva(String tipoTarea) {
+        Optional<ReglaTarea> regla = reglaTareaRepository.findByTipoTarea(tipoTarea);
+        if (regla.isPresent() && regla.get().getActiva()) {
+            return regla.get();
+        }
+        return null;
     }
 
-    private String titulo(String texto, String cliente) {
-        String titulo = texto + " — " + cliente;
-        return titulo.length() <= 150 ? titulo : titulo.substring(0, 150);
+    // Vencimiento = fecha del evento + desplazamiento de la regla (negativo = antes).
+    private LocalDateTime desplazar(LocalDateTime evento, ReglaTarea regla) {
+        if (regla.getUnidad().equals("HORAS")) {
+            return evento.plusHours(regla.getDesplazamiento());
+        }
+        return evento.plusDays(regla.getDesplazamiento());
+    }
+
+    private Tarea nueva(Viaje viaje, ReglaTarea regla, String clave, LocalDateTime vence, String texto, String cliente) {
+        Tarea tarea = new Tarea();
+        tarea.setOrigen("AUTOMATICA");
+        tarea.setEstado("PENDIENTE");
+        tarea.setClaveOrigen(clave);
+        tarea.setIdRegla(regla.getId());
+        tarea.setIdViaje(viaje.getId());
+        tarea.setIdCliente(viaje.getIdCliente());
+        tarea.setIdResponsable(viaje.getIdAsesor());
+        tarea.setVenceEn(vence);
+        tarea.setTitulo(texto + " — " + cliente);
+        return tarea;
     }
 }

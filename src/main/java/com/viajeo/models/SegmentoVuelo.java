@@ -1,87 +1,122 @@
 package com.viajeo.models;
 
-import java.time.Instant;
+import java.time.LocalDateTime;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
-import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
-import jakarta.persistence.JoinColumn;
-import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
-import jakarta.persistence.UniqueConstraint;
 
-/**
- * Un vuelo concreto dentro de un trayecto (ej. AV254 BOG-PTY).
- * Las horas se guardan en UTC; la API las recibe y muestra en la hora local de cada aeropuerto.
- */
 @Entity
-@Table(name = "segmentos_vuelo", uniqueConstraints = @UniqueConstraint(
-        name = "uq_segmento_orden", columnNames = {"trayecto_id", "orden"}))
+@Table(name = "segmentos_vuelo")
 public class SegmentoVuelo {
-
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
-    private Long id;
+    private Integer id;
 
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "trayecto_id", nullable = false)
-    private Trayecto trayecto;
+    @Column(name = "trayecto_id", nullable = false)
+    private Integer idTrayecto;
 
     @Column(nullable = false)
-    private int orden;
+    private Integer orden;
 
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "aerolinea_id", nullable = false)
-    private Aerolinea aerolinea;
+    @Column(name = "aerolinea_id", nullable = false)
+    private Integer idAerolinea;
 
-    /** Ej.: AV254. */
-    @Column(name = "numero_vuelo", nullable = false, length = 10)
+    @Column(name = "numero_vuelo", nullable = false)
     private String numeroVuelo;
 
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "origen", nullable = false)
-    private Aeropuerto origen;
+    @Column(nullable = false)
+    private String origen;
 
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "destino", nullable = false)
-    private Aeropuerto destino;
+    @Column(nullable = false)
+    private String destino;
 
-    @Column(name = "salida_utc", nullable = false)
-    private Instant salidaUtc;
+    @Column(nullable = false)
+    private LocalDateTime salida;
 
-    @Column(name = "llegada_utc", nullable = false)
-    private Instant llegadaUtc;
+    @Column(nullable = false)
+    private LocalDateTime llegada;
 
+    // Constructor por defecto (necesario para JPA y Jackson)
     public SegmentoVuelo() {
     }
 
-    public Long getId() { return id; }
-    public void setId(Long id) { this.id = id; }
+    // --- Getters ---
 
-    public Trayecto getTrayecto() { return trayecto; }
-    public void setTrayecto(Trayecto trayecto) { this.trayecto = trayecto; }
+    public Integer getId() {
+        return id;
+    }
 
-    public int getOrden() { return orden; }
-    public void setOrden(int orden) { this.orden = orden; }
+    public Integer getIdTrayecto() {
+        return idTrayecto;
+    }
 
-    public Aerolinea getAerolinea() { return aerolinea; }
-    public void setAerolinea(Aerolinea aerolinea) { this.aerolinea = aerolinea; }
+    public Integer getOrden() {
+        return orden;
+    }
 
-    public String getNumeroVuelo() { return numeroVuelo; }
-    public void setNumeroVuelo(String numeroVuelo) { this.numeroVuelo = numeroVuelo; }
+    public Integer getIdAerolinea() {
+        return idAerolinea;
+    }
 
-    public Aeropuerto getOrigen() { return origen; }
-    public void setOrigen(Aeropuerto origen) { this.origen = origen; }
+    public String getNumeroVuelo() {
+        return numeroVuelo;
+    }
 
-    public Aeropuerto getDestino() { return destino; }
-    public void setDestino(Aeropuerto destino) { this.destino = destino; }
+    public String getOrigen() {
+        return origen;
+    }
 
-    public Instant getSalidaUtc() { return salidaUtc; }
-    public void setSalidaUtc(Instant salidaUtc) { this.salidaUtc = salidaUtc; }
+    public String getDestino() {
+        return destino;
+    }
 
-    public Instant getLlegadaUtc() { return llegadaUtc; }
-    public void setLlegadaUtc(Instant llegadaUtc) { this.llegadaUtc = llegadaUtc; }
+    public LocalDateTime getSalida() {
+        return salida;
+    }
+
+    public LocalDateTime getLlegada() {
+        return llegada;
+    }
+
+    // --- Setters ---
+
+    public void setId(Integer id) {
+        this.id = id;
+    }
+
+    public void setIdTrayecto(Integer idTrayecto) {
+        this.idTrayecto = idTrayecto;
+    }
+
+    public void setOrden(Integer orden) {
+        this.orden = orden;
+    }
+
+    public void setIdAerolinea(Integer idAerolinea) {
+        this.idAerolinea = idAerolinea;
+    }
+
+    public void setNumeroVuelo(String numeroVuelo) {
+        this.numeroVuelo = numeroVuelo;
+    }
+
+    public void setOrigen(String origen) {
+        this.origen = origen;
+    }
+
+    public void setDestino(String destino) {
+        this.destino = destino;
+    }
+
+    public void setSalida(LocalDateTime salida) {
+        this.salida = salida;
+    }
+
+    public void setLlegada(LocalDateTime llegada) {
+        this.llegada = llegada;
+    }
 }

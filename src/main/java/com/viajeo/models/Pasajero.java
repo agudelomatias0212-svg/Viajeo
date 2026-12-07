@@ -2,91 +2,131 @@ package com.viajeo.models;
 
 import java.time.LocalDate;
 
-import com.viajeo.models.enums.TipoDocumento;
-
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
-import jakarta.persistence.EnumType;
-import jakarta.persistence.Enumerated;
-import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
-import jakarta.persistence.JoinColumn;
-import jakarta.persistence.OneToOne;
 import jakarta.persistence.Table;
-import jakarta.persistence.UniqueConstraint;
 
-/** Persona que viaja. Puede ser el mismo cliente o no (ej. hijos de un cliente). */
 @Entity
-@Table(name = "pasajeros", uniqueConstraints = @UniqueConstraint(
-        name = "uq_pasajero_documento", columnNames = {"tipo_documento", "numero_documento"}))
+@Table(name = "pasajeros")
 public class Pasajero {
-
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
-    private Long id;
+    private Integer id;
 
-    /** Se llena solo si el pasajero es el mismo cliente. */
-    @OneToOne(fetch = FetchType.LAZY)
-    @JoinColumn(name = "cliente_id", unique = true)
-    private Cliente cliente;
+    @Column(name = "cliente_id")
+    private Integer idCliente;
 
-    @Column(nullable = false, length = 80)
+    @Column(nullable = false)
     private String nombres;
 
-    @Column(nullable = false, length = 80)
+    @Column(nullable = false)
     private String apellidos;
 
-    @Enumerated(EnumType.STRING)
     @Column(name = "tipo_documento", nullable = false)
-    private TipoDocumento tipoDocumento;
+    private String tipoDocumento;
 
-    @Column(name = "numero_documento", nullable = false, length = 30)
+    @Column(name = "numero_documento", nullable = false)
     private String numeroDocumento;
 
     @Column(name = "fecha_nacimiento", nullable = false)
     private LocalDate fechaNacimiento;
 
-    @Column(length = 20)
     private String telefono;
 
-    @Column(name = "contacto_emerg_nombre", length = 120)
+    @Column(name = "contacto_emerg_nombre")
     private String contactoEmergNombre;
 
-    @Column(name = "contacto_emerg_telefono", length = 20)
+    @Column(name = "contacto_emerg_telefono")
     private String contactoEmergTelefono;
 
+    // Constructor por defecto (necesario para JPA y Jackson)
     public Pasajero() {
     }
 
-    public Long getId() { return id; }
-    public void setId(Long id) { this.id = id; }
+    // --- Getters ---
 
-    public Cliente getCliente() { return cliente; }
-    public void setCliente(Cliente cliente) { this.cliente = cliente; }
+    public Integer getId() {
+        return id;
+    }
 
-    public String getNombres() { return nombres; }
-    public void setNombres(String nombres) { this.nombres = nombres; }
+    public Integer getIdCliente() {
+        return idCliente;
+    }
 
-    public String getApellidos() { return apellidos; }
-    public void setApellidos(String apellidos) { this.apellidos = apellidos; }
+    public String getNombres() {
+        return nombres;
+    }
 
-    public TipoDocumento getTipoDocumento() { return tipoDocumento; }
-    public void setTipoDocumento(TipoDocumento tipoDocumento) { this.tipoDocumento = tipoDocumento; }
+    public String getApellidos() {
+        return apellidos;
+    }
 
-    public String getNumeroDocumento() { return numeroDocumento; }
-    public void setNumeroDocumento(String numeroDocumento) { this.numeroDocumento = numeroDocumento; }
+    public String getTipoDocumento() {
+        return tipoDocumento;
+    }
 
-    public LocalDate getFechaNacimiento() { return fechaNacimiento; }
-    public void setFechaNacimiento(LocalDate fechaNacimiento) { this.fechaNacimiento = fechaNacimiento; }
+    public String getNumeroDocumento() {
+        return numeroDocumento;
+    }
 
-    public String getTelefono() { return telefono; }
-    public void setTelefono(String telefono) { this.telefono = telefono; }
+    public LocalDate getFechaNacimiento() {
+        return fechaNacimiento;
+    }
 
-    public String getContactoEmergNombre() { return contactoEmergNombre; }
-    public void setContactoEmergNombre(String contactoEmergNombre) { this.contactoEmergNombre = contactoEmergNombre; }
+    public String getTelefono() {
+        return telefono;
+    }
 
-    public String getContactoEmergTelefono() { return contactoEmergTelefono; }
-    public void setContactoEmergTelefono(String contactoEmergTelefono) { this.contactoEmergTelefono = contactoEmergTelefono; }
+    public String getContactoEmergNombre() {
+        return contactoEmergNombre;
+    }
+
+    public String getContactoEmergTelefono() {
+        return contactoEmergTelefono;
+    }
+
+    // --- Setters ---
+
+    public void setId(Integer id) {
+        this.id = id;
+    }
+
+    public void setIdCliente(Integer idCliente) {
+        this.idCliente = idCliente;
+    }
+
+    public void setNombres(String nombres) {
+        this.nombres = nombres;
+    }
+
+    public void setApellidos(String apellidos) {
+        this.apellidos = apellidos;
+    }
+
+    public void setTipoDocumento(String tipoDocumento) {
+        this.tipoDocumento = tipoDocumento;
+    }
+
+    public void setNumeroDocumento(String numeroDocumento) {
+        this.numeroDocumento = numeroDocumento;
+    }
+
+    public void setFechaNacimiento(LocalDate fechaNacimiento) {
+        this.fechaNacimiento = fechaNacimiento;
+    }
+
+    public void setTelefono(String telefono) {
+        this.telefono = telefono;
+    }
+
+    public void setContactoEmergNombre(String contactoEmergNombre) {
+        this.contactoEmergNombre = contactoEmergNombre;
+    }
+
+    public void setContactoEmergTelefono(String contactoEmergTelefono) {
+        this.contactoEmergTelefono = contactoEmergTelefono;
+    }
 }

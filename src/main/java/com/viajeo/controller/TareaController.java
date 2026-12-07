@@ -1,118 +1,106 @@
 package com.viajeo.controller;
 
-import java.util.List;
+import java.util.Optional;
 
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
-import org.springframework.web.bind.annotation.DeleteMapping;
+import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestParam;
-import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
-import com.viajeo.SesionActual;
-import com.viajeo.controller.TableroDto.SaldoPendiente;
-import com.viajeo.controller.TableroDto.ViajaHoy;
-import com.viajeo.controller.TareaDto.CompletarRequest;
-import com.viajeo.controller.TareaDto.TareaRequest;
-import com.viajeo.controller.TareaDto.TareaResponse;
-import com.viajeo.controller.TareaDto.TareaUpdateRequest;
-import com.viajeo.controller.ViajeDto.ViajeItem;
-import com.viajeo.models.enums.EstadoTarea;
-import com.viajeo.service.TableroService;
+import com.viajeo.models.Tarea;
 import com.viajeo.service.TareaService;
 
-import io.swagger.v3.oas.annotations.Operation;
-import io.swagger.v3.oas.annotations.tags.Tag;
-import jakarta.validation.Valid;
-
+// Funcionalidad 2: tareas automáticas (y las manuales del asesor).
 @RestController
-@RequestMapping("/api")
-@Tag(name = "7. Tareas y tablero", description = "Funcionalidad 2: tareas automáticas y manuales")
+@RequestMapping("/api/tareas")
 public class TareaController {
 
     private final TareaService tareaService;
-    private final TableroService tableroService;
-    private final SesionActual sesion;
 
-    public TareaController(TareaService tareaService, TableroService tableroService, SesionActual sesion) {
+    @Autowired
+    public TareaController(TareaService tareaService) {
         this.tareaService = tareaService;
-        this.tableroService = tableroService;
-        this.sesion = sesion;
     }
 
-    @GetMapping("/tareas")
-    @Operation(summary = "Lista compartida de tareas",
-            description = "vista = mias | todas (por defecto todas). estado por defecto PENDIENTE. Vencidas primero.")
-    public List<TareaResponse> listar(@RequestParam(required = false) String vista,
-            @RequestParam(required = false) EstadoTarea estado) {
-        return tareaService.listar(vista, estado, sesion.usuarioId());
+    // Read (All)
+    @GetMapping
+    public ResponseEntity<?> getAll() {
+        return ResponseEntity.ok(tareaService.getAll());
     }
 
-    @GetMapping("/viajes/{id}/tareas")
-    @Operation(summary = "Tareas de un viaje (en cualquier estado)")
-    public List<TareaResponse> delViaje(@PathVariable Long id) {
-        return tareaService.delViaje(id);
+    // Tablero del día: tareas vencidas, de hoy, de los próximos 7 días y saldos por cobrar
+    @GetMapping("/tablero")
+    public ResponseEntity<?> tablero() {
+        return ResponseEntity.ok(tareaService.tablero());
     }
 
-    @GetMapping("/tareas/hoy")
-    @Operation(summary = "Mis tareas de hoy y mis vencidas")
-    public List<TareaResponse> hoy() {
-        return tareaService.hoy(sesion.usuarioId());
+    // Por estado: PENDIENTE, COMPLETADA o CANCELADA
+    @GetMapping("/estado/{estado}")
+    public ResponseEntity<?> getByEstado(@PathVariable String estado) {
+        try {
+            return ResponseEntity.ok(tareaService.getByEstado(estado));
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(e.getMessage());
+        }
     }
 
-    @GetMapping("/tareas/alertas")
-    @Operation(summary = "Tareas que vencen en las próximas 24 horas o ya vencidas")
-    public List<TareaResponse> alertas() {
-        return tareaService.alertas();
+    // Read (By ID)
+    @GetMapping("/{id}")
+    public ResponseEntity<?> getById(@PathVariable Integer id) {
+        Optional<Tarea> optionalTarea = tareaService.getById(id);
+        if (optionalTarea.isEmpty()) {
+            return ResponseEntity.notFound().build();
+        }
+        return ResponseEntity.ok(optionalTarea.get());
     }
 
-    @PostMapping("/tareas")
-    @ResponseStatus(HttpStatus.CREATED)
-    @Operation(summary = "Crear una tarea manual", description = "venceEn en hora de Bogotá. Viaje o cliente, no ambos.")
-    public TareaResponse crear(@Valid @RequestBody TareaRequest req) {
-        return tareaService.crear(req, sesion.usuarioId());
+    // Create: tarea manual
+    @PostMapping
+    public ResponseEntity<?> create(@RequestBody Tarea tarea) {
+        try {
+            return ResponseEntity.ok(tareaService.create(tarea));
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(e.getMessage());
+        }
     }
 
-    @PutMapping("/tareas/{id}")
-    @Operation(summary = "Editar una tarea", description = "En las automáticas solo cambian responsable y descripción.")
-    public TareaResponse actualizar(@PathVariable Long id, @Valid @RequestBody TareaUpdateRequest req) {
-        return tareaService.actualizar(id, req);
+    // Update: solo tareas manuales pendientes
+    @PutMapping("/{id}")
+    public ResponseEntity<?> update(@PathVariable Integer id, @RequestBody Tarea tarea) {
+        try {
+            Optional<Tarea> optionalTarea = tareaService.update(id, tarea);
+            if (optionalTarea.isEmpty()) {
+                return ResponseEntity.notFound().build();
+            }
+            return ResponseEntity.ok(optionalTarea.get());
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(e.getMessage());
+        }
     }
 
-    @DeleteMapping("/tareas/{id}")
-    @ResponseStatus(HttpStatus.NO_CONTENT)
-    @Operation(summary = "Eliminar una tarea manual")
-    public void eliminar(@PathVariable Long id) {
-        tareaService.eliminar(id);
+    // Completar: en el cuerpo van completadaPor (id del usuario) y, si es entrega de paquete, medioEntrega
+    @PostMapping("/{id}/completar")
+    public ResponseEntity<?> completar(@PathVariable Integer id, @RequestBody Tarea datos) {
+        try {
+            return ResponseEntity.ok(tareaService.completar(id, datos));
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(e.getMessage());
+        }
     }
 
-    @PatchMapping("/tareas/{id}/completar")
-    @Operation(summary = "Completar una tarea", description = "Para 'entregar paquete' exige medioEntrega.")
-    public TareaResponse completar(@PathVariable Long id, @RequestBody(required = false) CompletarRequest req) {
-        return tareaService.completar(id, req == null ? null : req.medioEntrega(), sesion.usuarioId());
-    }
-
-    @GetMapping("/tablero/viajan-hoy")
-    @Operation(summary = "Quién viaja hoy (vuelos que salen o llegan hoy)")
-    public List<ViajaHoy> viajanHoy() {
-        return tableroService.viajanHoy();
-    }
-
-    @GetMapping("/tablero/proximos")
-    @Operation(summary = "Viajes confirmados que empiezan en los próximos N días")
-    public List<ViajeItem> proximos(@RequestParam(defaultValue = "7") int dias) {
-        return tableroService.proximos(dias);
-    }
-
-    @GetMapping("/tablero/saldos-pendientes")
-    @Operation(summary = "Viajes confirmados con saldo por cobrar")
-    public List<SaldoPendiente> saldosPendientes() {
-        return tableroService.saldosPendientes();
+    // Cancelar: solo tareas manuales pendientes
+    @PostMapping("/{id}/cancelar")
+    public ResponseEntity<?> cancelar(@PathVariable Integer id) {
+        try {
+            return ResponseEntity.ok(tareaService.cancelar(id));
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(e.getMessage());
+        }
     }
 }

@@ -1,82 +1,111 @@
 package com.viajeo.models;
 
-import java.time.Instant;
-
-import com.viajeo.models.enums.Rol;
+import java.time.LocalDateTime;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
-import jakarta.persistence.EnumType;
-import jakarta.persistence.Enumerated;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
-import jakarta.persistence.PrePersist;
 import jakarta.persistence.Table;
 
-/** Persona que usa Viajeo (administrador o asesor). */
 @Entity
 @Table(name = "usuarios")
 public class Usuario {
-
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
-    private Long id;
+    private Integer id;
 
-    @Column(nullable = false, length = 80)
+    @Column(nullable = false)
     private String nombres;
 
-    @Column(nullable = false, length = 80)
+    @Column(nullable = false)
     private String apellidos;
 
-    @Column(nullable = false, unique = true, length = 120)
+    @Column(nullable = false, unique = true)
     private String email;
 
-    /** Hash bcrypt (con pre-hash SHA-256). Nunca se devuelve en la API. */
-    @Column(nullable = false, length = 60)
+    @Column(nullable = false)
     private String contrasena;
 
-    @Enumerated(EnumType.STRING)
     @Column(nullable = false)
-    private Rol rol = Rol.ASESOR;
+    private String rol = "ASESOR";
 
-    /** Falso al registrarse; un administrador lo activa. */
     @Column(nullable = false)
-    private boolean activo = false;
+    private Boolean activo = true;
 
-    @Column(name = "fecha_creacion", nullable = false, updatable = false)
-    private Instant fechaCreacion;
+    @Column(name = "fecha_creacion")
+    private LocalDateTime fechaCreacion;
 
-    @PrePersist
-    void alCrear() {
-        if (fechaCreacion == null) {
-            fechaCreacion = Instant.now();
-        }
-    }
-
+    // Constructor por defecto (necesario para JPA y Jackson)
     public Usuario() {
     }
 
-    public Long getId() { return id; }
-    public void setId(Long id) { this.id = id; }
+    // --- Getters ---
 
-    public String getNombres() { return nombres; }
-    public void setNombres(String nombres) { this.nombres = nombres; }
+    public Integer getId() {
+        return id;
+    }
 
-    public String getApellidos() { return apellidos; }
-    public void setApellidos(String apellidos) { this.apellidos = apellidos; }
+    public String getNombres() {
+        return nombres;
+    }
 
-    public String getEmail() { return email; }
-    public void setEmail(String email) { this.email = email; }
+    public String getApellidos() {
+        return apellidos;
+    }
 
-    public String getContrasena() { return contrasena; }
-    public void setContrasena(String contrasena) { this.contrasena = contrasena; }
+    public String getEmail() {
+        return email;
+    }
 
-    public Rol getRol() { return rol; }
-    public void setRol(Rol rol) { this.rol = rol; }
+    public String getContrasena() {
+        return contrasena;
+    }
 
-    public boolean isActivo() { return activo; }
-    public void setActivo(boolean activo) { this.activo = activo; }
+    public String getRol() {
+        return rol;
+    }
 
-    public Instant getFechaCreacion() { return fechaCreacion; }
+    public Boolean getActivo() {
+        return activo;
+    }
+
+    public LocalDateTime getFechaCreacion() {
+        return fechaCreacion;
+    }
+
+    // --- Setters ---
+
+    public void setId(Integer id) {
+        this.id = id;
+    }
+
+    public void setNombres(String nombres) {
+        this.nombres = nombres;
+    }
+
+    public void setApellidos(String apellidos) {
+        this.apellidos = apellidos;
+    }
+
+    public void setEmail(String email) {
+        this.email = email;
+    }
+
+    public void setContrasena(String contrasena) {
+        this.contrasena = contrasena;
+    }
+
+    public void setRol(String rol) {
+        this.rol = rol;
+    }
+
+    public void setActivo(Boolean activo) {
+        this.activo = activo;
+    }
+
+    public void setFechaCreacion(LocalDateTime fechaCreacion) {
+        this.fechaCreacion = fechaCreacion;
+    }
 }

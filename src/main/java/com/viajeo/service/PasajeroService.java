@@ -1,86 +1,81 @@
 package com.viajeo.service;
 
+import java.time.LocalDate;
 import java.util.List;
+import java.util.Optional;
 
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 
-import com.viajeo.controller.PasajeroDto.PasajeroRequest;
-import com.viajeo.controller.PasajeroDto.PasajeroResponse;
 import com.viajeo.models.Pasajero;
+import com.viajeo.repository.ClienteRepository;
 import com.viajeo.repository.PasajeroRepository;
+import com.viajeo.repository.ViajePasajeroRepository;
 
 @Service
 public class PasajeroService {
+    private static final List<String> TIPOS_DOCUMENTO = List.of("CC", "TI", "CE", "PASAPORTE", "RC");
 
-    private final PasajeroRepository pasajeroRepo;
-    private final ClienteService clienteService;
+    private final PasajeroRepository pasajeroRepository;
+    private final ClienteRepository clienteRepository;
+    private final ViajePasajeroRepository viajePasajeroRepository;
 
-    public PasajeroService(PasajeroRepository pasajeroRepo, ClienteService clienteService) {
-        this.pasajeroRepo = pasajeroRepo;
-        this.clienteService = clienteService;
+    @Autowired
+    public PasajeroService(PasajeroRepository pasajeroRepository, ClienteRepository clienteRepository,
+            ViajePasajeroRepository viajePasajeroRepository) {
+        this.pasajeroRepository = pasajeroRepository;
+        this.clienteRepository = clienteRepository;
+        this.viajePasajeroRepository = viajePasajeroRepository;
     }
 
-    /** Uso interno de otros services. */
-    public Pasajero buscar(Long id) {
-        return pasajeroRepo.findById(id).orElseThrow(() -> ApiException.noEncontrado("No existe el pasajero " + id));
+    public Pasajero create(Pasajero pasajero) {
+        validar(pasajero, null);
+        pasajero.setId(null);
+        return pasajeroRepository.create(pasajero);
     }
 
-    @Transactional
-    public PasajeroResponse crear(PasajeroRequest req) {
-        Pasajero pasajero = new Pasajero();
-        aplicar(pasajero, req);
-        return PasajeroResponse.de(pasajeroRepo.save(pasajero));
+    public List<Pasajero> getAll() {
+        return pasajeroRepository.findAll();
     }
 
-    /** Con documento busca coincidencias exactas (para no crear duplicados); sin él, lista todos. */
-    @Transactional(readOnly = true)
-    public List<PasajeroResponse> listar(String documento) {
-        String numero = Textos.limpiar(documento);
-        List<Pasajero> pasajeros = numero == null
-                ? pasajeroRepo.findAllByOrderByNombresAscApellidosAsc()
-                : pasajeroRepo.findByNumeroDocumento(numero);
-        return pasajeros.stream().map(PasajeroResponse::de).toList();
+    public Optional<Pasajero> getById(Integer id) {
+        return pasajeroRepository.findById(id);
     }
 
-    @Transactional(readOnly = true)
-    public PasajeroResponse obtener(Long id) {
-        return PasajeroResponse.de(buscar(id));
-    }
-
-    @Transactional
-    public PasajeroResponse actualizar(Long id, PasajeroRequest req) {
-        Pasajero pasajero = buscar(id);
-        aplicar(pasajero, req);
-        return PasajeroResponse.de(pasajero);
-    }
-
-    private void aplicar(Pasajero pasajero, PasajeroRequest req) {
-        String numero = req.numeroDocumento().trim();
-        pasajeroRepo.findByTipoDocumentoAndNumeroDocumento(req.tipoDocumento(), numero).ifPresent(otro -> {
-            if (!otro.getId().equals(pasajero.getId())) {
-                throw ApiException.conflicto("DOCUMENTO_DUPLICADO",
-                        "Ya existe un pasajero con " + req.tipoDocumento() + " " + numero + " (id " + otro.getId() + ")");
-            }
-        });
-        if (req.clienteId() == null) {
-            pasajero.setCliente(null);
-        } else {
-            pasajeroRepo.findByClienteId(req.clienteId()).ifPresent(otro -> {
-                if (!otro.getId().equals(pasajero.getId())) {
-                    throw ApiException.conflicto("CLIENTE_YA_ES_PASAJERO",
-                            "Ese cliente ya está registrado como pasajero (id " + otro.getId() + ")");
-                }
-            });
-            pasajero.setCliente(clienteService.buscar(req.clienteId()));
+    public Optional<Pasajero> update(Integer id, Pasajero pasajero) {
+        if (pasajeroRepository.findById(id).isEmpty()) {
+            return Optional.empty();
         }
-        pasajero.setNombres(req.nombres().trim());
-        pasajero.setApellidos(req.apellidos().trim());
-        pasajero.setTipoDocumento(req.tipoDocumento());
-        pasajero.setNumeroDocumento(numero);
-        pasajero.setFechaNacimiento(req.fechaNacimiento());
-        pasajero.setTelefono(Textos.normalizarTelefono(req.telefono(), "telefono"));
-        pasajero.setContactoEmergNombre(Textos.limpiar(req.contactoEmergNombre()));
-        pasajero.setContactoEmergTelefono(Textos.normalizarTelefono(req.contactoEmergTelefono(), "contactoEmergTelefono"));
+        validar(pasajero, id);
+        pasajero.setId(id);
+        return Optional.of(pasajeroRepository.update(pasajero));
+    }
+
+    public boolean delete(Integer id) {
+        if (!viajePasajeroRepository.findByIdPasajero(id).isEmpty()) {
+            throw new IllegalArgumentException("El pasajero está en un viaje y no se puede eliminar");
+        }
+        return pasajeroRepository.delete(id);
+    }
+
+    // idPropio es null al crear; al actualizar es el id del mismo pasajero para no compararlo consigo mismo.
+    private void validar(Pasajero pasajero, Integer idPropio) {
+        Utilidades.requerido(pasajero.getNombres(), "nombres");
+        Utilidades.requerido(pasajero.getApellidos(), "apellidos");
+        Utilidades.opcion(pasajero.getTipoDocumento(), "tipoDocumento", TIPOS_DOCUMENTO);
+        Utilidades.requerido(pasajero.getNumeroDocumento(), "numeroDocumento");
+        Utilidades.requerido(pasajero.getFechaNacimiento(), "fechaNacimiento");
+        if (pasajero.getFechaNacimiento().isAfter(LocalDate.now())) {
+            throw new IllegalArgumentException("La fecha de nacimiento no puede ser futura");
+        }
+        if (pasajero.getIdCliente() != null && clienteRepository.findById(pasajero.getIdCliente()).isEmpty()) {
+            throw new IllegalArgumentException("No existe el cliente " + pasajero.getIdCliente());
+        }
+        for (Pasajero otro : pasajeroRepository.findByNumeroDocumento(pasajero.getNumeroDocumento())) {
+            boolean mismoTipo = otro.getTipoDocumento().equals(pasajero.getTipoDocumento());
+            if (mismoTipo && !otro.getId().equals(idPropio)) {
+                throw new IllegalArgumentException("Ya existe un pasajero con ese documento");
+            }
+        }
     }
 }

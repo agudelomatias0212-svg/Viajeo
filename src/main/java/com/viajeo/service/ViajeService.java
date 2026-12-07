@@ -1,214 +1,200 @@
 package com.viajeo.service;
 
-import java.math.BigDecimal;
-import java.time.Clock;
-import java.time.Instant;
-import java.util.Comparator;
-import java.util.LinkedHashSet;
+import java.util.ArrayList;
 import java.util.List;
-import java.util.Set;
+import java.util.Map;
+import java.util.Optional;
 
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 
-import com.viajeo.controller.PasajeroDto.PasajeroResponse;
-import com.viajeo.controller.ServicioDto.ServicioResponse;
-import com.viajeo.controller.TareaDto.TareaResponse;
-import com.viajeo.controller.ViajeDto.ConfirmacionResponse;
-import com.viajeo.controller.ViajeDto.Persona;
-import com.viajeo.controller.ViajeDto.Resumen;
-import com.viajeo.controller.ViajeDto.ViajeDetalle;
-import com.viajeo.controller.ViajeDto.ViajeItem;
-import com.viajeo.controller.ViajeDto.ViajeRequest;
-import com.viajeo.controller.ViajeDto.ViajeUpdateRequest;
-import com.viajeo.models.Cliente;
 import com.viajeo.models.Pasajero;
 import com.viajeo.models.Tarea;
-import com.viajeo.models.Usuario;
 import com.viajeo.models.Viaje;
-import com.viajeo.models.enums.EstadoTarea;
-import com.viajeo.models.enums.EstadoViaje;
-import com.viajeo.models.enums.OrigenTarea;
-import com.viajeo.repository.TareaRepository;
+import com.viajeo.models.ViajePasajero;
+import com.viajeo.repository.ClienteRepository;
+import com.viajeo.repository.PasajeroRepository;
+import com.viajeo.repository.UsuarioRepository;
+import com.viajeo.repository.ViajePasajeroRepository;
 import com.viajeo.repository.ViajeRepository;
 
-/** Funcionalidad 1: gestión de viajes. */
+// Funcionalidad 1: gestión de viajes.
 @Service
 public class ViajeService {
+    private static final List<String> TIPOS_VENTA = List.of("PAQUETE", "PLAN_TURISTICO", "SOLO_TIQUETE", "SOLO_HOTEL", "OTRO");
 
-    private final ViajeRepository viajeRepo;
-    private final TareaRepository tareaRepo;
-    private final ClienteService clienteService;
-    private final PasajeroService pasajeroService;
-    private final UsuarioService usuarioService;
-    private final CalculoViajeService calculo;
-    private final ReglasViajeService reglas;
-    private final Clock reloj;
+    private final ViajeRepository viajeRepository;
+    private final ClienteRepository clienteRepository;
+    private final UsuarioRepository usuarioRepository;
+    private final PasajeroRepository pasajeroRepository;
+    private final ViajePasajeroRepository viajePasajeroRepository;
+    private final CalculoViajeService calculoViajeService;
+    private final ReglasViajeService reglasViajeService;
+    private final MotorTareasService motorTareasService;
 
-    public ViajeService(ViajeRepository viajeRepo, TareaRepository tareaRepo, ClienteService clienteService,
-            PasajeroService pasajeroService, UsuarioService usuarioService, CalculoViajeService calculo,
-            ReglasViajeService reglas, Clock reloj) {
-        this.viajeRepo = viajeRepo;
-        this.tareaRepo = tareaRepo;
-        this.clienteService = clienteService;
-        this.pasajeroService = pasajeroService;
-        this.usuarioService = usuarioService;
-        this.calculo = calculo;
-        this.reglas = reglas;
-        this.reloj = reloj;
+    @Autowired
+    public ViajeService(ViajeRepository viajeRepository, ClienteRepository clienteRepository,
+            UsuarioRepository usuarioRepository, PasajeroRepository pasajeroRepository,
+            ViajePasajeroRepository viajePasajeroRepository, CalculoViajeService calculoViajeService,
+            ReglasViajeService reglasViajeService, MotorTareasService motorTareasService) {
+        this.viajeRepository = viajeRepository;
+        this.clienteRepository = clienteRepository;
+        this.usuarioRepository = usuarioRepository;
+        this.pasajeroRepository = pasajeroRepository;
+        this.viajePasajeroRepository = viajePasajeroRepository;
+        this.calculoViajeService = calculoViajeService;
+        this.reglasViajeService = reglasViajeService;
+        this.motorTareasService = motorTareasService;
     }
 
-    /** Uso interno de otros services. */
-    public Viaje buscar(Long id) {
-        return viajeRepo.findById(id).orElseThrow(() -> ApiException.noEncontrado("No existe el viaje " + id));
-    }
-
-    /** Crea el viaje en estado COTIZADO. Todavía no genera tareas. */
-    @Transactional
-    public ViajeDetalle crear(ViajeRequest req, Long usuarioId) {
-        Viaje viaje = new Viaje();
-        viaje.setCliente(clienteService.buscar(req.clienteId()));
-        viaje.setPasajeros(buscarPasajeros(req.pasajeroIds()));
-        viaje.setAsesor(asesorActivo(req.asesorId() != null ? req.asesorId() : usuarioId));
-        viaje.setTipoVenta(req.tipoVenta());
-        viaje.setDestino(req.destino().trim());
-        viaje.setFechaLimitePago(req.fechaLimitePago());
-        viaje.setCargoAsesoria(req.cargoAsesoria() != null ? req.cargoAsesoria() : BigDecimal.ZERO);
-        viaje.setUrlCarpetaDrive(Textos.limpiar(req.urlCarpetaDrive()));
-        viaje.setObservaciones(Textos.limpiar(req.observaciones()));
-        viaje.setEstado(EstadoViaje.COTIZADO);
-        return detalle(viajeRepo.save(viaje));
-    }
-
-    @Transactional(readOnly = true)
-    public List<ViajeItem> listar(EstadoViaje estado, Long clienteId, Long asesorId) {
-        return viajeRepo.findAll().stream()
-                .filter(v -> estado == null || v.getEstado() == estado)
-                .filter(v -> clienteId == null || v.getCliente().getId().equals(clienteId))
-                .filter(v -> asesorId == null || v.getAsesor().getId().equals(asesorId))
-                .sorted(Comparator.comparing(Viaje::getId).reversed())
-                .map(this::item)
-                .toList();
-    }
-
-    @Transactional(readOnly = true)
-    public ViajeDetalle obtener(Long id) {
-        return detalle(buscar(id));
-    }
-
-    @Transactional
-    public ViajeDetalle actualizar(Long id, ViajeUpdateRequest req, Long usuarioId) {
-        Viaje viaje = buscar(id);
-        reglas.exigirNoCancelado(viaje);
-        if (req.asesorId() != null && !req.asesorId().equals(viaje.getAsesor().getId())) {
-            Usuario anterior = viaje.getAsesor();
-            Usuario nuevo = asesorActivo(req.asesorId());
-            viaje.setAsesor(nuevo);
-            // Las tareas automáticas pendientes que tenía el asesor anterior pasan al nuevo.
-            tareaRepo.findByViajeIdAndOrigenAndEstado(id, OrigenTarea.AUTOMATICA, EstadoTarea.PENDIENTE).stream()
-                    .filter(t -> t.getResponsable().getId().equals(anterior.getId()))
-                    .forEach(t -> t.setResponsable(nuevo));
+    // Todo viaje nace como COTIZADO.
+    public Viaje create(Viaje viaje) {
+        validar(viaje);
+        if (clienteRepository.findById(viaje.getIdCliente()).isEmpty()) {
+            throw new IllegalArgumentException("No existe el cliente " + viaje.getIdCliente());
         }
-        viaje.setTipoVenta(req.tipoVenta());
-        viaje.setDestino(req.destino().trim());
-        viaje.setFechaLimitePago(req.fechaLimitePago());
-        viaje.setCargoAsesoria(req.cargoAsesoria());
-        viaje.setUrlCarpetaDrive(Textos.limpiar(req.urlCarpetaDrive()));
-        viaje.setObservaciones(Textos.limpiar(req.observaciones()));
-        reglas.despuesDeCambiar(viaje, usuarioService.buscar(usuarioId));
-        return detalle(viaje);
-    }
-
-    @Transactional
-    public ViajeDetalle reemplazarPasajeros(Long id, List<Long> pasajeroIds, Long usuarioId) {
-        Viaje viaje = buscar(id);
-        reglas.exigirNoCancelado(viaje);
-        Set<Pasajero> nuevos = buscarPasajeros(pasajeroIds);
-        viaje.getPasajeros().clear();
-        viaje.getPasajeros().addAll(nuevos);
-        reglas.despuesDeCambiar(viaje, usuarioService.buscar(usuarioId));
-        return detalle(viaje);
-    }
-
-    /** Pasa el viaje a CONFIRMADO y genera sus tareas automáticas. */
-    @Transactional
-    public ConfirmacionResponse confirmar(Long id, Long usuarioId) {
-        Viaje viaje = buscar(id);
-        if (viaje.getEstado() != EstadoViaje.COTIZADO) {
-            throw ApiException.regla("ESTADO_INVALIDO",
-                    "Solo se puede confirmar un viaje cotizado (este está " + viaje.getEstado() + ")");
+        if (usuarioRepository.findById(viaje.getIdAsesor()).isEmpty()) {
+            throw new IllegalArgumentException("No existe el usuario " + viaje.getIdAsesor());
         }
-        // Se devuelve la lista completa de lo que falta, no solo el primer error.
-        List<String> faltantes = reglas.faltantes(viaje, true);
-        if (!faltantes.isEmpty()) {
-            throw ApiException.regla("VIAJE_INCOMPLETO", "El viaje no se puede confirmar todavía", faltantes);
+        viaje.setId(null);
+        viaje.setEstado("COTIZADO");
+        viaje.setFechaCreacion(Utilidades.ahora());
+        viaje.setFechaConfirmacion(null);
+        viaje.setFechaCancelacion(null);
+        return viajeRepository.create(viaje);
+    }
+
+    public List<Viaje> getAll() {
+        return viajeRepository.findAll();
+    }
+
+    public Optional<Viaje> getById(Integer id) {
+        return viajeRepository.findById(id);
+    }
+
+    public Optional<Viaje> update(Integer id, Viaje viaje) {
+        Optional<Viaje> optionalActual = viajeRepository.findById(id);
+        if (optionalActual.isEmpty()) {
+            return Optional.empty();
         }
-        viaje.setEstado(EstadoViaje.CONFIRMADO);
-        viaje.setFechaConfirmacion(reloj.instant());
-        List<Tarea> creadas = reglas.despuesDeCambiar(viaje, usuarioService.buscar(usuarioId));
-        Instant ahora = reloj.instant();
-        List<TareaResponse> tareas = creadas.stream()
-                .sorted(Comparator.comparing(Tarea::getVenceEn))
-                .map(t -> TareaResponse.de(t, ahora))
-                .toList();
-        return new ConfirmacionResponse(detalle(viaje), tareas);
-    }
-
-    /** Cancela el viaje y sus tareas automáticas pendientes. Los abonos se conservan. */
-    @Transactional
-    public ViajeDetalle cancelar(Long id, Long usuarioId) {
-        Viaje viaje = buscar(id);
-        reglas.exigirNoCancelado(viaje);
-        viaje.setEstado(EstadoViaje.CANCELADO);
-        viaje.setFechaCancelacion(reloj.instant());
-        reglas.despuesDeCambiar(viaje, usuarioService.buscar(usuarioId));
-        return detalle(viaje);
-    }
-
-    // ---------- apoyo ----------
-
-    private Usuario asesorActivo(Long id) {
-        Usuario asesor = usuarioService.buscar(id);
-        if (!asesor.isActivo()) {
-            throw ApiException.regla("ASESOR_INACTIVO", "El asesor indicado no está activo");
+        Viaje actual = optionalActual.get();
+        reglasViajeService.exigirNoCancelado(actual);
+        // Lo que no se cambia por aquí se copia del viaje guardado.
+        viaje.setId(id);
+        viaje.setIdCliente(actual.getIdCliente());
+        viaje.setIdAsesor(actual.getIdAsesor());
+        viaje.setEstado(actual.getEstado());
+        viaje.setFechaCreacion(actual.getFechaCreacion());
+        viaje.setFechaConfirmacion(actual.getFechaConfirmacion());
+        viaje.setFechaCancelacion(actual.getFechaCancelacion());
+        validar(viaje);
+        if (calculoViajeService.saldo(viaje) < 0) {
+            throw new IllegalArgumentException("El total del viaje quedaría por debajo de lo que el cliente ya abonó");
         }
-        return asesor;
+        // Un viaje confirmado no puede quedar incompleto por una modificación.
+        if (viaje.getEstado().equals("CONFIRMADO")) {
+            List<String> faltantes = reglasViajeService.faltantes(viaje, false);
+            if (!faltantes.isEmpty()) {
+                throw new IllegalArgumentException("El viaje está confirmado y quedaría incompleto: " + String.join("; ", faltantes));
+            }
+        }
+        Viaje guardado = viajeRepository.update(viaje);
+        motorTareasService.sincronizar(guardado, null);
+        return Optional.of(guardado);
     }
 
-    private Set<Pasajero> buscarPasajeros(List<Long> ids) {
-        Set<Pasajero> pasajeros = new LinkedHashSet<>();
-        for (Long pasajeroId : new LinkedHashSet<>(ids)) {
-            pasajeros.add(pasajeroService.buscar(pasajeroId));
+    // --- Pasajeros del viaje ---
+
+    public List<Pasajero> getPasajeros(Integer idViaje) {
+        List<Pasajero> pasajeros = new ArrayList<>();
+        for (ViajePasajero viajePasajero : viajePasajeroRepository.findByIdViaje(idViaje)) {
+            Optional<Pasajero> pasajero = pasajeroRepository.findById(viajePasajero.getIdPasajero());
+            if (pasajero.isPresent()) {
+                pasajeros.add(pasajero.get());
+            }
         }
         return pasajeros;
     }
 
-    public Persona persona(Cliente c) {
-        return new Persona(c.getId(), c.getNombres() + " " + c.getApellidos(), c.getTelefono());
+    public List<Pasajero> addPasajero(Integer idViaje, Integer idPasajero) {
+        Viaje viaje = buscar(idViaje);
+        reglasViajeService.exigirNoCancelado(viaje);
+        if (pasajeroRepository.findById(idPasajero).isEmpty()) {
+            throw new IllegalArgumentException("No existe el pasajero " + idPasajero);
+        }
+        for (ViajePasajero viajePasajero : viajePasajeroRepository.findByIdViaje(idViaje)) {
+            if (viajePasajero.getIdPasajero().equals(idPasajero)) {
+                throw new IllegalArgumentException("El pasajero ya está en el viaje");
+            }
+        }
+        ViajePasajero nuevo = new ViajePasajero();
+        nuevo.setIdViaje(idViaje);
+        nuevo.setIdPasajero(idPasajero);
+        viajePasajeroRepository.create(nuevo);
+        return getPasajeros(idViaje);
     }
 
-    private Persona persona(Usuario u) {
-        return new Persona(u.getId(), u.getNombres() + " " + u.getApellidos(), null);
+    public List<Pasajero> removePasajero(Integer idViaje, Integer idPasajero) {
+        Viaje viaje = buscar(idViaje);
+        reglasViajeService.exigirNoCancelado(viaje);
+        List<ViajePasajero> actuales = viajePasajeroRepository.findByIdViaje(idViaje);
+        if (viaje.getEstado().equals("CONFIRMADO") && actuales.size() == 1) {
+            throw new IllegalArgumentException("Un viaje confirmado no puede quedar sin pasajeros");
+        }
+        for (ViajePasajero viajePasajero : actuales) {
+            if (viajePasajero.getIdPasajero().equals(idPasajero)) {
+                viajePasajeroRepository.delete(viajePasajero.getId());
+            }
+        }
+        return getPasajeros(idViaje);
     }
 
-    public ViajeItem item(Viaje v) {
-        Resumen r = calculo.resumen(v);
-        return new ViajeItem(v.getId(), v.getDestino(), v.getTipoVenta(), v.getEstado(), r.estadoMostrado(),
-                persona(v.getCliente()), persona(v.getAsesor()), r.total(), r.saldo(), r.fechaInicio(),
-                v.getFechaLimitePago());
+    // --- Cambios de estado ---
+
+    // Confirmar: revisa que no falte nada, cambia el estado y genera las tareas automáticas.
+    public List<Tarea> confirmar(Integer idViaje) {
+        Viaje viaje = buscar(idViaje);
+        if (!viaje.getEstado().equals("COTIZADO")) {
+            throw new IllegalArgumentException("Solo se confirma un viaje cotizado; este está " + viaje.getEstado());
+        }
+        List<String> faltantes = reglasViajeService.faltantes(viaje, true);
+        if (!faltantes.isEmpty()) {
+            throw new IllegalArgumentException("No se puede confirmar: " + String.join("; ", faltantes));
+        }
+        viaje.setEstado("CONFIRMADO");
+        viaje.setFechaConfirmacion(Utilidades.ahora());
+        viaje = viajeRepository.update(viaje);
+        return motorTareasService.sincronizar(viaje, viaje.getIdAsesor());
     }
 
-    /** Arma la respuesta completa del viaje. Debe llamarse dentro de una transacción. */
-    public ViajeDetalle detalle(Viaje v) {
-        List<PasajeroResponse> pasajeros = v.getPasajeros().stream()
-                .sorted(Comparator.comparing(Pasajero::getId))
-                .map(PasajeroResponse::de).toList();
-        List<ServicioResponse> servicios = v.getServicios().stream()
-                .sorted(Comparator.comparing(s -> s.getId() == null ? Long.MAX_VALUE : s.getId()))
-                .map(ServicioResponse::de).toList();
-        return new ViajeDetalle(v.getId(), v.getEstado(), v.getTipoVenta(), v.getDestino(), persona(v.getCliente()),
-                persona(v.getAsesor()), v.getFechaLimitePago(), v.getCargoAsesoria(), v.getUrlCarpetaDrive(),
-                v.getObservaciones(), v.getFechaCreacion(), v.getFechaConfirmacion(), v.getFechaCancelacion(),
-                pasajeros, servicios, calculo.resumen(v));
+    // Cancelar: el viaje no se borra; queda CANCELADO y sus tareas automáticas pendientes se cancelan.
+    public Viaje cancelar(Integer idViaje) {
+        Viaje viaje = buscar(idViaje);
+        reglasViajeService.exigirNoCancelado(viaje);
+        viaje.setEstado("CANCELADO");
+        viaje.setFechaCancelacion(Utilidades.ahora());
+        viaje = viajeRepository.update(viaje);
+        motorTareasService.sincronizar(viaje, null);
+        return viaje;
+    }
+
+    public Map<String, Object> resumen(Integer idViaje) {
+        return calculoViajeService.resumen(buscar(idViaje));
+    }
+
+    private Viaje buscar(Integer idViaje) {
+        Optional<Viaje> viaje = viajeRepository.findById(idViaje);
+        if (viaje.isEmpty()) {
+            throw new IllegalArgumentException("No existe el viaje " + idViaje);
+        }
+        return viaje.get();
+    }
+
+    private void validar(Viaje viaje) {
+        Utilidades.requerido(viaje.getIdCliente(), "idCliente");
+        Utilidades.requerido(viaje.getIdAsesor(), "idAsesor");
+        Utilidades.opcion(viaje.getTipoVenta(), "tipoVenta", TIPOS_VENTA);
+        Utilidades.requerido(viaje.getDestino(), "destino");
+        Utilidades.noNegativo(viaje.getCargoAsesoria(), "cargoAsesoria");
     }
 }

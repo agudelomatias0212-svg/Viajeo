@@ -1,185 +1,188 @@
 package com.viajeo.service;
 
-import java.time.Clock;
-import java.time.Duration;
-import java.time.Instant;
 import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Optional;
 
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 
-import com.viajeo.Zonas;
-import com.viajeo.controller.TareaDto.TareaRequest;
-import com.viajeo.controller.TareaDto.TareaResponse;
-import com.viajeo.controller.TareaDto.TareaUpdateRequest;
 import com.viajeo.models.Tarea;
-import com.viajeo.models.Usuario;
-import com.viajeo.models.enums.EstadoTarea;
-import com.viajeo.models.enums.MedioEntrega;
-import com.viajeo.models.enums.OrigenTarea;
-import com.viajeo.models.enums.TipoTarea;
+import com.viajeo.models.Viaje;
 import com.viajeo.repository.TareaRepository;
+import com.viajeo.repository.UsuarioRepository;
+import com.viajeo.repository.ViajeRepository;
 
-/** Funcionalidad 2: lista compartida de tareas (automáticas y manuales). */
+// Tareas: las automáticas las crea el MotorTareasService; aquí se consultan, se completan
+// y se manejan las tareas manuales que escribe el asesor.
 @Service
 public class TareaService {
+    private static final List<String> ESTADOS = List.of("PENDIENTE", "COMPLETADA", "CANCELADA");
+    private static final List<String> MEDIOS_ENTREGA = List.of("FISICO", "DIGITAL", "AMBOS");
 
-    private final TareaRepository tareaRepo;
-    private final UsuarioService usuarioService;
-    private final ViajeService viajeService;
-    private final ClienteService clienteService;
-    private final CalculoViajeService calculo;
-    private final ReglasViajeService reglas;
-    private final Clock reloj;
+    private final TareaRepository tareaRepository;
+    private final UsuarioRepository usuarioRepository;
+    private final ViajeRepository viajeRepository;
+    private final CalculoViajeService calculoViajeService;
 
-    public TareaService(TareaRepository tareaRepo, UsuarioService usuarioService, ViajeService viajeService,
-            ClienteService clienteService, CalculoViajeService calculo, ReglasViajeService reglas, Clock reloj) {
-        this.tareaRepo = tareaRepo;
-        this.usuarioService = usuarioService;
-        this.viajeService = viajeService;
-        this.clienteService = clienteService;
-        this.calculo = calculo;
-        this.reglas = reglas;
-        this.reloj = reloj;
+    @Autowired
+    public TareaService(TareaRepository tareaRepository, UsuarioRepository usuarioRepository,
+            ViajeRepository viajeRepository, CalculoViajeService calculoViajeService) {
+        this.tareaRepository = tareaRepository;
+        this.usuarioRepository = usuarioRepository;
+        this.viajeRepository = viajeRepository;
+        this.calculoViajeService = calculoViajeService;
     }
 
-    private Tarea buscar(Long id) {
-        return tareaRepo.findById(id).orElseThrow(() -> ApiException.noEncontrado("No existe la tarea " + id));
+    public List<Tarea> getAll() {
+        return tareaRepository.findAll();
     }
 
-    /** Lista compartida (RF21), ordenada por vencimiento: las vencidas quedan primero. */
-    @Transactional(readOnly = true)
-    public List<TareaResponse> listar(String vista, EstadoTarea estado, Long usuarioId) {
-        EstadoTarea filtro = estado != null ? estado : EstadoTarea.PENDIENTE;
-        List<Tarea> tareas;
-        if (vista == null || vista.equalsIgnoreCase("todas")) {
-            tareas = tareaRepo.findByEstadoOrderByVenceEnAsc(filtro);
-        } else if (vista.equalsIgnoreCase("mias")) {
-            tareas = tareaRepo.findByResponsableIdAndEstadoOrderByVenceEnAsc(usuarioId, filtro);
-        } else {
-            throw ApiException.solicitudInvalida("PARAMETRO_INVALIDO", "vista debe ser 'mias' o 'todas'");
+    public List<Tarea> getByEstado(String estado) {
+        Utilidades.opcion(estado, "estado", ESTADOS);
+        return tareaRepository.findByEstado(estado);
+    }
+
+    public List<Tarea> getByViaje(Integer idViaje) {
+        return tareaRepository.findByIdViaje(idViaje);
+    }
+
+    public Optional<Tarea> getById(Integer id) {
+        return tareaRepository.findById(id);
+    }
+
+    // Tarea manual: la escribe el asesor (por ejemplo, "llamar al cliente por la visa").
+    public Tarea create(Tarea tarea) {
+        validarManual(tarea);
+        tarea.setId(null);
+        tarea.setOrigen("MANUAL");
+        tarea.setEstado("PENDIENTE");
+        tarea.setIdRegla(null);
+        tarea.setClaveOrigen(null);
+        tarea.setCompletadaPor(null);
+        tarea.setCompletadaEn(null);
+        tarea.setMedioEntrega(null);
+        tarea.setFechaCreacion(Utilidades.ahora());
+        return tareaRepository.create(tarea);
+    }
+
+    // Solo se editan las tareas manuales pendientes; las automáticas las mantiene el motor.
+    public Optional<Tarea> update(Integer id, Tarea tarea) {
+        Optional<Tarea> optionalActual = tareaRepository.findById(id);
+        if (optionalActual.isEmpty()) {
+            return Optional.empty();
         }
-        return responder(tareas);
+        Tarea actual = optionalActual.get();
+        exigirManualPendiente(actual);
+        validarManual(tarea);
+        actual.setTitulo(tarea.getTitulo());
+        actual.setDescripcion(tarea.getDescripcion());
+        actual.setVenceEn(tarea.getVenceEn());
+        actual.setIdResponsable(tarea.getIdResponsable());
+        return Optional.of(tareaRepository.update(actual));
     }
 
-    /** Todas las tareas de un viaje, en cualquier estado. */
-    @Transactional(readOnly = true)
-    public List<TareaResponse> delViaje(Long viajeId) {
-        viajeService.buscar(viajeId);
-        return responder(tareaRepo.findByViajeIdOrderByVenceEnAsc(viajeId));
-    }
-
-    /** Mis pendientes que vencen hoy (hora de Bogotá) más todas mis vencidas. */
-    @Transactional(readOnly = true)
-    public List<TareaResponse> hoy(Long usuarioId) {
-        Instant finDeHoy = LocalDate.now(reloj.withZone(Zonas.BOGOTA)).plusDays(1)
-                .atStartOfDay(Zonas.BOGOTA).toInstant();
-        return responder(tareaRepo.findByResponsableIdAndEstadoAndVenceEnBeforeOrderByVenceEnAsc(
-                usuarioId, EstadoTarea.PENDIENTE, finDeHoy));
-    }
-
-    /** Pendientes de todos que vencen en las próximas 24 horas, más las ya vencidas (RF19). */
-    @Transactional(readOnly = true)
-    public List<TareaResponse> alertas() {
-        Instant limite = reloj.instant().plus(Duration.ofHours(24));
-        return responder(tareaRepo.findByEstadoAndVenceEnBeforeOrderByVenceEnAsc(EstadoTarea.PENDIENTE, limite));
-    }
-
-    @Transactional
-    public TareaResponse crear(TareaRequest req, Long usuarioId) {
-        if (req.viajeId() != null && req.clienteId() != null) {
-            throw ApiException.regla("VIAJE_O_CLIENTE",
-                    "La tarea se liga a un viaje o a un cliente, no a los dos (el viaje ya tiene su cliente)");
-        }
-        Tarea tarea = new Tarea();
-        tarea.setOrigen(OrigenTarea.MANUAL);
-        tarea.setTitulo(req.titulo().trim());
-        tarea.setDescripcion(Textos.limpiar(req.descripcion()));
-        tarea.setVenceEn(req.venceEn().atZone(Zonas.BOGOTA).toInstant());
-        tarea.setResponsable(responsableActivo(req.responsableId() != null ? req.responsableId() : usuarioId));
-        if (req.viajeId() != null) {
-            tarea.setViaje(viajeService.buscar(req.viajeId()));
-            reglas.exigirNoCancelado(tarea.getViaje());
-        }
-        if (req.clienteId() != null) {
-            tarea.setCliente(clienteService.buscar(req.clienteId()));
-        }
-        tarea.setEstado(EstadoTarea.PENDIENTE);
-        return TareaResponse.de(tareaRepo.save(tarea), reloj.instant());
-    }
-
-    /** Manuales: se edita todo. Automáticas: solo responsable y descripción (el vencimiento lo controla el motor). */
-    @Transactional
-    public TareaResponse actualizar(Long id, TareaUpdateRequest req) {
+    // Completar: se guarda quién la hizo y cuándo. La entrega del paquete pide además el medio.
+    public Tarea completar(Integer id, Tarea datos) {
         Tarea tarea = buscar(id);
-        exigirPendiente(tarea);
-        if (req.responsableId() != null) {
-            tarea.setResponsable(responsableActivo(req.responsableId()));
+        if (!tarea.getEstado().equals("PENDIENTE")) {
+            throw new IllegalArgumentException("Solo se completa una tarea pendiente; esta está " + tarea.getEstado());
         }
-        tarea.setDescripcion(Textos.limpiar(req.descripcion()));
-        if (tarea.getOrigen() == OrigenTarea.MANUAL) {
-            if (Textos.limpiar(req.titulo()) != null) {
-                tarea.setTitulo(req.titulo().trim());
-            }
-            if (req.venceEn() != null) {
-                tarea.setVenceEn(req.venceEn().atZone(Zonas.BOGOTA).toInstant());
-            }
+        Utilidades.requerido(datos.getCompletadaPor(), "completadaPor");
+        if (usuarioRepository.findById(datos.getCompletadaPor()).isEmpty()) {
+            throw new IllegalArgumentException("No existe el usuario " + datos.getCompletadaPor());
         }
-        return TareaResponse.de(tarea, reloj.instant());
+        boolean esEntrega = tarea.getClaveOrigen() != null && tarea.getClaveOrigen().startsWith("ENTREGAR_PAQUETE");
+        if (esEntrega) {
+            Utilidades.opcion(datos.getMedioEntrega(), "medioEntrega", MEDIOS_ENTREGA);
+            tarea.setMedioEntrega(datos.getMedioEntrega());
+        }
+        tarea.setEstado("COMPLETADA");
+        tarea.setCompletadaPor(datos.getCompletadaPor());
+        tarea.setCompletadaEn(Utilidades.ahora());
+        return tareaRepository.update(tarea);
     }
 
-    /** Solo manuales (RF17). Las automáticas se cancelan solas cuando dejan de aplicar. */
-    @Transactional
-    public void eliminar(Long id) {
+    public Tarea cancelar(Integer id) {
         Tarea tarea = buscar(id);
-        if (tarea.getOrigen() == OrigenTarea.AUTOMATICA) {
-            throw ApiException.regla("TAREA_AUTOMATICA",
-                    "Las tareas automáticas no se eliminan: se cancelan solas cuando dejan de aplicar");
-        }
-        tareaRepo.delete(tarea);
+        exigirManualPendiente(tarea);
+        tarea.setEstado("CANCELADA");
+        return tareaRepository.update(tarea);
     }
 
-    /** Marca la tarea como hecha y guarda quién y cuándo (RF18). */
-    @Transactional
-    public TareaResponse completar(Long id, MedioEntrega medioEntrega, Long usuarioId) {
-        Tarea tarea = buscar(id);
-        exigirPendiente(tarea);
-        TipoTarea tipo = tarea.getRegla() == null ? null : tarea.getRegla().getTipoTarea();
-        if (tipo == TipoTarea.ENTREGAR_PAQUETE) {
-            if (medioEntrega == null) {
-                throw ApiException.regla("MEDIO_ENTREGA_REQUERIDO",
-                        "Indica cómo se entregó el paquete: FISICO, DIGITAL o AMBOS");
+    // Tablero del día: qué hay que hacer hoy y a quién hay que cobrarle.
+    public Map<String, Object> tablero() {
+        LocalDate hoy = Utilidades.ahora().toLocalDate();
+        LocalDateTime inicioDeHoy = hoy.atStartOfDay();
+        LocalDateTime finDeHoy = hoy.plusDays(1).atStartOfDay();
+        LocalDateTime enSieteDias = hoy.plusDays(8).atStartOfDay();
+
+        List<Tarea> vencidas = new ArrayList<>();
+        List<Tarea> paraHoy = new ArrayList<>();
+        List<Tarea> proximas = new ArrayList<>();
+        for (Tarea tarea : tareaRepository.findByEstado("PENDIENTE")) {
+            if (tarea.getVenceEn().isBefore(inicioDeHoy)) {
+                vencidas.add(tarea);
+            } else if (tarea.getVenceEn().isBefore(finDeHoy)) {
+                paraHoy.add(tarea);
+            } else if (tarea.getVenceEn().isBefore(enSieteDias)) {
+                proximas.add(tarea);
             }
-            tarea.setMedioEntrega(medioEntrega);
         }
-        if (tipo == TipoTarea.COBRAR_SALDO && calculo.saldo(tarea.getViaje()).signum() > 0) {
-            throw ApiException.regla("SALDO_PENDIENTE",
-                    "El viaje todavía tiene saldo: registra el abono y esta tarea se completa sola");
+
+        List<Map<String, Object>> saldos = new ArrayList<>();
+        for (Viaje viaje : viajeRepository.findByEstado("CONFIRMADO")) {
+            double saldo = calculoViajeService.saldo(viaje);
+            if (saldo > 0) {
+                Map<String, Object> fila = new LinkedHashMap<>();
+                fila.put("idViaje", viaje.getId());
+                fila.put("destino", viaje.getDestino());
+                fila.put("idCliente", viaje.getIdCliente());
+                fila.put("saldo", saldo);
+                fila.put("fechaLimitePago", viaje.getFechaLimitePago());
+                saldos.add(fila);
+            }
         }
-        Usuario usuario = usuarioService.buscar(usuarioId);
-        tarea.setEstado(EstadoTarea.COMPLETADA);
-        tarea.setCompletadaPor(usuario);
-        tarea.setCompletadaEn(reloj.instant());
-        return TareaResponse.de(tarea, reloj.instant());
+
+        Map<String, Object> tablero = new LinkedHashMap<>();
+        tablero.put("fecha", hoy);
+        tablero.put("tareasVencidas", vencidas);
+        tablero.put("tareasDeHoy", paraHoy);
+        tablero.put("tareasProximosSieteDias", proximas);
+        tablero.put("saldosPendientes", saldos);
+        return tablero;
     }
 
-    private void exigirPendiente(Tarea tarea) {
-        if (tarea.getEstado() != EstadoTarea.PENDIENTE) {
-            throw ApiException.regla("TAREA_NO_PENDIENTE", "La tarea ya está " + tarea.getEstado());
+    private Tarea buscar(Integer id) {
+        Optional<Tarea> tarea = tareaRepository.findById(id);
+        if (tarea.isEmpty()) {
+            throw new IllegalArgumentException("No existe la tarea " + id);
+        }
+        return tarea.get();
+    }
+
+    private void exigirManualPendiente(Tarea tarea) {
+        if (!tarea.getOrigen().equals("MANUAL")) {
+            throw new IllegalArgumentException("Las tareas automáticas no se modifican a mano: cambian con el viaje");
+        }
+        if (!tarea.getEstado().equals("PENDIENTE")) {
+            throw new IllegalArgumentException("La tarea ya está " + tarea.getEstado());
         }
     }
 
-    private Usuario responsableActivo(Long id) {
-        Usuario responsable = usuarioService.buscar(id);
-        if (!responsable.isActivo()) {
-            throw ApiException.regla("RESPONSABLE_INACTIVO", "El responsable indicado no está activo");
+    private void validarManual(Tarea tarea) {
+        Utilidades.requerido(tarea.getTitulo(), "titulo");
+        Utilidades.requerido(tarea.getVenceEn(), "venceEn");
+        Utilidades.requerido(tarea.getIdResponsable(), "idResponsable");
+        if (usuarioRepository.findById(tarea.getIdResponsable()).isEmpty()) {
+            throw new IllegalArgumentException("No existe el usuario " + tarea.getIdResponsable());
         }
-        return responsable;
-    }
-
-    private List<TareaResponse> responder(List<Tarea> tareas) {
-        Instant ahora = reloj.instant();
-        return tareas.stream().map(t -> TareaResponse.de(t, ahora)).toList();
+        if (tarea.getIdViaje() != null && viajeRepository.findById(tarea.getIdViaje()).isEmpty()) {
+            throw new IllegalArgumentException("No existe el viaje " + tarea.getIdViaje());
+        }
     }
 }

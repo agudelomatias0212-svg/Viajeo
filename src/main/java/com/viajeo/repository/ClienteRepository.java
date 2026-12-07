@@ -3,27 +3,75 @@ package com.viajeo.repository;
 import java.util.List;
 import java.util.Optional;
 
-import org.springframework.data.jpa.repository.JpaRepository;
-import org.springframework.data.jpa.repository.Query;
-import org.springframework.data.repository.query.Param;
+import org.springframework.stereotype.Repository;
 
 import com.viajeo.models.Cliente;
 
-public interface ClienteRepository extends JpaRepository<Cliente, Long> {
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.PersistenceContext;
+import jakarta.persistence.Query;
+import jakarta.transaction.Transactional;
 
-    Optional<Cliente> findByTelefono(String telefono);
+@Repository
+public class ClienteRepository {
 
-    boolean existsByTelefono(String telefono);
+    @PersistenceContext
+    private EntityManager entityManager;
 
-    List<Cliente> findAllByOrderByNombresAscApellidosAsc();
+    @Transactional
+    public Cliente create(Cliente cliente) {
+        entityManager.persist(cliente);
+        return cliente;
+    }
 
-    /** Búsqueda por nombre, apellido o teléfono (RF6). */
-    @Query("""
-            SELECT c FROM Cliente c
-            WHERE LOWER(c.nombres) LIKE LOWER(CONCAT('%', :q, '%'))
-               OR LOWER(c.apellidos) LIKE LOWER(CONCAT('%', :q, '%'))
-               OR c.telefono LIKE CONCAT('%', :q, '%')
-            ORDER BY c.nombres, c.apellidos
-            """)
-    List<Cliente> buscar(@Param("q") String q);
+    @Transactional
+    public List<Cliente> findAll() {
+        Query query = entityManager.createNativeQuery("SELECT * FROM clientes ORDER BY id", Cliente.class);
+        return query.getResultList();
+    }
+
+    @Transactional
+    public Optional<Cliente> findById(Integer id) {
+        Query query = entityManager.createNativeQuery("SELECT * FROM clientes WHERE id = :id", Cliente.class);
+        query.setParameter("id", id);
+        try {
+            Cliente cliente = (Cliente) query.getSingleResult();
+            return Optional.of(cliente);
+        } catch (Exception e) {
+            return Optional.empty();
+        }
+    }
+
+    @Transactional
+    public Optional<Cliente> findByTelefono(String telefono) {
+        Query query = entityManager.createNativeQuery("SELECT * FROM clientes WHERE telefono = :telefono", Cliente.class);
+        query.setParameter("telefono", telefono);
+        try {
+            Cliente cliente = (Cliente) query.getSingleResult();
+            return Optional.of(cliente);
+        } catch (Exception e) {
+            return Optional.empty();
+        }
+    }
+
+    @Transactional
+    public List<Cliente> buscar(String texto) {
+        Query query = entityManager.createNativeQuery("SELECT * FROM clientes WHERE nombres LIKE :texto OR apellidos LIKE :texto OR telefono LIKE :texto ORDER BY apellidos", Cliente.class);
+        query.setParameter("texto", texto);
+        return query.getResultList();
+    }
+
+    // merge actualiza la fila que tiene el mismo id del objeto
+    @Transactional
+    public Cliente update(Cliente cliente) {
+        return entityManager.merge(cliente);
+    }
+
+    @Transactional
+    public boolean delete(Integer id) {
+        Query query = entityManager.createNativeQuery("DELETE FROM clientes WHERE id = :id");
+        query.setParameter("id", id);
+        int deleted = query.executeUpdate();
+        return deleted > 0;
+    }
 }

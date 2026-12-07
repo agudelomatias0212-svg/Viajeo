@@ -6,7 +6,6 @@ import java.util.List;
 
 import org.springframework.stereotype.Service;
 
-import com.viajeo.exception.ApiException;
 import com.viajeo.models.Servicio;
 import com.viajeo.models.Tarea;
 import com.viajeo.models.Trayecto;

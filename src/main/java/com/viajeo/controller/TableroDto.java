@@ -1,11 +1,11 @@
-package com.viajeo.dto;
+package com.viajeo.controller;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 
-import com.viajeo.dto.ViajeDto.Persona;
+import com.viajeo.controller.ViajeDto.Persona;
 
 public final class TableroDto {
 

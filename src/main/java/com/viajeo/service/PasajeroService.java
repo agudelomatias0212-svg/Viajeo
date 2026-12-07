@@ -5,9 +5,8 @@ import java.util.List;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import com.viajeo.dto.PasajeroDto.PasajeroRequest;
-import com.viajeo.dto.PasajeroDto.PasajeroResponse;
-import com.viajeo.exception.ApiException;
+import com.viajeo.controller.PasajeroDto.PasajeroRequest;
+import com.viajeo.controller.PasajeroDto.PasajeroResponse;
 import com.viajeo.models.Pasajero;
 import com.viajeo.repository.PasajeroRepository;
 

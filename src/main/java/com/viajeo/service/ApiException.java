@@ -1,4 +1,4 @@
-package com.viajeo.exception;
+package com.viajeo.service;
 
 import java.util.List;
 

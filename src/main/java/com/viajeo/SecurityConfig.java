@@ -1,7 +1,8 @@
-package com.viajeo.config;
+package com.viajeo;
 
 import java.time.Clock;
 
+import org.springframework.boot.autoconfigure.orm.jpa.HibernatePropertiesCustomizer;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
@@ -20,5 +21,11 @@ public class SecurityConfig {
     @Bean
     public Clock reloj() {
         return Clock.systemUTC();
+    }
+
+    /** Las fechas con hora se guardan en UTC (se configura aquí para no tocar application.properties). */
+    @Bean
+    public HibernatePropertiesCustomizer horasEnUtc() {
+        return propiedades -> propiedades.put("hibernate.jdbc.time_zone", "UTC");
     }
 }

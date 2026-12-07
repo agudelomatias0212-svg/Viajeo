@@ -14,8 +14,8 @@ import java.util.Optional;
 
 import org.springframework.stereotype.Service;
 
-import com.viajeo.config.Zonas;
-import com.viajeo.dto.ViajeDto.Resumen;
+import com.viajeo.Zonas;
+import com.viajeo.controller.ViajeDto.Resumen;
 import com.viajeo.models.SegmentoVuelo;
 import com.viajeo.models.Servicio;
 import com.viajeo.models.Trayecto;

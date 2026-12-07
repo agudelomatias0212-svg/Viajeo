@@ -11,7 +11,7 @@ Stack: Spring Boot 3.4.3 · Java 17 · MariaDB · Spring Data JPA · Swagger (sp
 |---|---|
 | Backend con base de datos y JPA | `models/` (14 entidades, 15 tablas) y `repository/` (Spring Data JPA) |
 | Swagger | http://localhost:8080/swagger-ui.html (botón **Authorize** para el token) |
-| Carpetas de capas organizadas | `models`, `repository`, `service`, `controller` (+ `dto`, `exception`, `config`) |
+| Carpetas de capas organizadas | `models`, `repository`, `service`, `controller` |
 | Registro y login con contraseña encriptada | `AuthController`, `AuthService`, `ContrasenaService` (SHA-256 + bcrypt) |
 | Mínimo 2 funcionalidades | (1) Gestión de viajes · (2) Tareas automáticas |
 
@@ -23,18 +23,23 @@ src/main/java/com/viajeo/
 │   └── enums/       Listas de valores (roles, estados, tipos...)
 ├── repository/      Interfaces JpaRepository
 ├── service/         Lógica de negocio (aquí están todas las reglas)
-├── controller/      Endpoints REST: solo reciben, llaman al service y responden
-├── dto/             Objetos de entrada (Request) y salida (Response); nunca se devuelven entidades
-├── exception/       ApiException y el manejador global de errores
-└── config/          Interceptor del token, Swagger, bcrypt y datos iniciales
+├── controller/      Endpoints REST: solo reciben, llaman al service y responden.
+│                    Aquí también van los objetos de entrada y salida (`*Dto`) y el
+│                    manejador global de errores (`GlobalExceptionHandler`)
+├── ViajeoApplication.java
+└── SecurityConfig, WebConfig, OpenApiConfig, AuthInterceptor, DatosIniciales...
+                     Configuración suelta junto a la clase principal
 ```
+
+Solo hay cuatro paquetes: `models`, `repository`, `service` y `controller`.
+`application.properties` tiene únicamente la conexión, JPA y `JWT_SECRET`; todo lo demás sale del `.env`.
 
 Clases clave para la sustentación:
 
 - `service/MotorTareasService` — una sola operación, *sincronizar las tareas de un viaje*, que no duplica tareas (clave única `clave_origen`).
 - `service/CalculoViajeService` — total, saldo, ganancia, fechas y estado mostrado se **calculan**, no se guardan (3FN).
 - `service/ReglasViajeService` — qué le falta a un viaje para confirmarse y qué se revisa después de cada cambio.
-- `config/AuthInterceptor` — exige el token en `/api/**` y revisa `@SoloAdmin`.
+- `AuthInterceptor` (suelto, junto a la clase principal) — exige el token en `/api/**` y revisa `@SoloAdmin`.
 
 ## Cómo arrancar
 

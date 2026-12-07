@@ -1,6 +1,5 @@
 package com.viajeo.service;
 
-import com.viajeo.exception.ApiException;
 
 /** Limpieza de textos que llegan de la API. */
 public final class Textos {

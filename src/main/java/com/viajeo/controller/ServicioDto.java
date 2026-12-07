@@ -1,4 +1,4 @@
-package com.viajeo.dto;
+package com.viajeo.controller;
 
 import java.math.BigDecimal;
 import java.time.Instant;

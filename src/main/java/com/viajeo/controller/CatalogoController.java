@@ -12,15 +12,15 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
-import com.viajeo.config.SoloAdmin;
-import com.viajeo.dto.CatalogoDto.AerolineaRequest;
-import com.viajeo.dto.CatalogoDto.AerolineaResponse;
-import com.viajeo.dto.CatalogoDto.AeropuertoRequest;
-import com.viajeo.dto.CatalogoDto.AeropuertoResponse;
-import com.viajeo.dto.CatalogoDto.ProveedorRequest;
-import com.viajeo.dto.CatalogoDto.ProveedorResponse;
-import com.viajeo.dto.CatalogoDto.ReglaRequest;
-import com.viajeo.dto.CatalogoDto.ReglaResponse;
+import com.viajeo.SoloAdmin;
+import com.viajeo.controller.CatalogoDto.AerolineaRequest;
+import com.viajeo.controller.CatalogoDto.AerolineaResponse;
+import com.viajeo.controller.CatalogoDto.AeropuertoRequest;
+import com.viajeo.controller.CatalogoDto.AeropuertoResponse;
+import com.viajeo.controller.CatalogoDto.ProveedorRequest;
+import com.viajeo.controller.CatalogoDto.ProveedorResponse;
+import com.viajeo.controller.CatalogoDto.ReglaRequest;
+import com.viajeo.controller.CatalogoDto.ReglaResponse;
 import com.viajeo.service.CatalogoService;
 
 import io.swagger.v3.oas.annotations.Operation;

@@ -8,12 +8,11 @@ import java.util.List;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import com.viajeo.dto.ServicioDto.SegmentoRequest;
-import com.viajeo.dto.ServicioDto.ServicioRequest;
-import com.viajeo.dto.ServicioDto.ServicioResponse;
-import com.viajeo.dto.ServicioDto.TrayectoRequest;
-import com.viajeo.dto.ServicioDto.TrayectoResponse;
-import com.viajeo.exception.ApiException;
+import com.viajeo.controller.ServicioDto.SegmentoRequest;
+import com.viajeo.controller.ServicioDto.ServicioRequest;
+import com.viajeo.controller.ServicioDto.ServicioResponse;
+import com.viajeo.controller.ServicioDto.TrayectoRequest;
+import com.viajeo.controller.ServicioDto.TrayectoResponse;
 import com.viajeo.models.Aerolinea;
 import com.viajeo.models.Aeropuerto;
 import com.viajeo.models.Proveedor;

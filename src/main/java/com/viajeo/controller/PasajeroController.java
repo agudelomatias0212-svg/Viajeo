@@ -13,8 +13,8 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
-import com.viajeo.dto.PasajeroDto.PasajeroRequest;
-import com.viajeo.dto.PasajeroDto.PasajeroResponse;
+import com.viajeo.controller.PasajeroDto.PasajeroRequest;
+import com.viajeo.controller.PasajeroDto.PasajeroResponse;
 import com.viajeo.service.PasajeroService;
 
 import io.swagger.v3.oas.annotations.Operation;

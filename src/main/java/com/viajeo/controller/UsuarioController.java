@@ -12,11 +12,11 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
-import com.viajeo.config.SesionActual;
-import com.viajeo.config.SoloAdmin;
-import com.viajeo.dto.UsuarioDto.CambioContrasenaRequest;
-import com.viajeo.dto.UsuarioDto.CambioRolRequest;
-import com.viajeo.dto.UsuarioDto.UsuarioResponse;
+import com.viajeo.SesionActual;
+import com.viajeo.SoloAdmin;
+import com.viajeo.controller.UsuarioDto.CambioContrasenaRequest;
+import com.viajeo.controller.UsuarioDto.CambioRolRequest;
+import com.viajeo.controller.UsuarioDto.UsuarioResponse;
 import com.viajeo.service.UsuarioService;
 
 import io.swagger.v3.oas.annotations.Operation;

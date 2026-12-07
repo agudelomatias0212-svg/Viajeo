@@ -1,4 +1,4 @@
-package com.viajeo.config;
+package com.viajeo;
 
 
 import org.springframework.context.annotation.Configuration;

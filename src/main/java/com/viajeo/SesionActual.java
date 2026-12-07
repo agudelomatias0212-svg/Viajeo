@@ -1,10 +1,10 @@
-package com.viajeo.config;
+package com.viajeo;
 
 import org.springframework.stereotype.Component;
 import org.springframework.web.context.request.RequestAttributes;
 import org.springframework.web.context.request.RequestContextHolder;
 
-import com.viajeo.exception.ApiException;
+import com.viajeo.service.ApiException;
 import com.viajeo.models.enums.Rol;
 
 /** Da a los controllers el usuario del token que AuthInterceptor ya validó. */

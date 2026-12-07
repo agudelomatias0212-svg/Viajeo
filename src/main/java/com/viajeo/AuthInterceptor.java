@@ -1,10 +1,10 @@
-package com.viajeo.config;
+package com.viajeo;
 
 import org.springframework.stereotype.Component;
 import org.springframework.web.method.HandlerMethod;
 import org.springframework.web.servlet.HandlerInterceptor;
 
-import com.viajeo.exception.ApiException;
+import com.viajeo.service.ApiException;
 import com.viajeo.models.Usuario;
 import com.viajeo.models.enums.Rol;
 import com.viajeo.repository.UsuarioRepository;

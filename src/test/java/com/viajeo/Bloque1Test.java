@@ -15,7 +15,6 @@ import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.transaction.annotation.Transactional;
 
-import com.viajeo.config.DatosIniciales;
 import com.viajeo.models.Cliente;
 import com.viajeo.models.Pasajero;
 import com.viajeo.models.SegmentoVuelo;

@@ -7,10 +7,10 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
-import com.viajeo.dto.AuthDto.LoginRequest;
-import com.viajeo.dto.AuthDto.LoginResponse;
-import com.viajeo.dto.AuthDto.RegistroRequest;
-import com.viajeo.dto.UsuarioDto.UsuarioResponse;
+import com.viajeo.controller.AuthDto.LoginRequest;
+import com.viajeo.controller.AuthDto.LoginResponse;
+import com.viajeo.controller.AuthDto.RegistroRequest;
+import com.viajeo.controller.UsuarioDto.UsuarioResponse;
 import com.viajeo.service.AuthService;
 
 import io.swagger.v3.oas.annotations.Operation;

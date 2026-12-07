@@ -10,7 +10,6 @@ import java.util.Date;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
-import com.viajeo.exception.ApiException;
 import com.viajeo.models.Usuario;
 
 import io.jsonwebtoken.Claims;
@@ -24,17 +23,19 @@ import io.jsonwebtoken.security.Keys;
 @Service
 public class JwtService {
 
+    /** Cuánto dura una sesión antes de pedir login otra vez. */
+    private static final long HORAS_DE_SESION = 8;
+
     private final Key llave;
     private final Duration duracion;
     private final Clock reloj;
 
-    public JwtService(@Value("${viajeo.jwt.secret}") String secreto,
-            @Value("${viajeo.jwt.horas:8}") long horas, Clock reloj) {
+    public JwtService(@Value("${JWT_SECRET}") String secreto, Clock reloj) {
         if (secreto == null || secreto.getBytes(StandardCharsets.UTF_8).length < 32) {
             throw new IllegalStateException("JWT_SECRET debe tener al menos 32 caracteres (revisa el archivo .env)");
         }
         this.llave = Keys.hmacShaKeyFor(secreto.getBytes(StandardCharsets.UTF_8));
-        this.duracion = Duration.ofHours(horas);
+        this.duracion = Duration.ofHours(HORAS_DE_SESION);
         this.reloj = reloj;
     }
 

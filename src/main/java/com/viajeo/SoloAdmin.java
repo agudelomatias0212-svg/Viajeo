@@ -1,4 +1,4 @@
-package com.viajeo.config;
+package com.viajeo;
 
 import java.lang.annotation.ElementType;
 import java.lang.annotation.Retention;

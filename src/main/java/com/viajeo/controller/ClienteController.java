@@ -13,12 +13,12 @@ import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
-import com.viajeo.config.SesionActual;
-import com.viajeo.dto.ClienteDto.AutorizacionRequest;
-import com.viajeo.dto.ClienteDto.AutorizacionResponse;
-import com.viajeo.dto.ClienteDto.ClienteRequest;
-import com.viajeo.dto.ClienteDto.ClienteResponse;
-import com.viajeo.dto.ClienteDto.ClienteUpdateRequest;
+import com.viajeo.SesionActual;
+import com.viajeo.controller.ClienteDto.AutorizacionRequest;
+import com.viajeo.controller.ClienteDto.AutorizacionResponse;
+import com.viajeo.controller.ClienteDto.ClienteRequest;
+import com.viajeo.controller.ClienteDto.ClienteResponse;
+import com.viajeo.controller.ClienteDto.ClienteUpdateRequest;
 import com.viajeo.service.ClienteService;
 
 import io.swagger.v3.oas.annotations.Operation;

@@ -9,11 +9,10 @@ import java.util.List;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import com.viajeo.config.Zonas;
-import com.viajeo.dto.TareaDto.TareaRequest;
-import com.viajeo.dto.TareaDto.TareaResponse;
-import com.viajeo.dto.TareaDto.TareaUpdateRequest;
-import com.viajeo.exception.ApiException;
+import com.viajeo.Zonas;
+import com.viajeo.controller.TareaDto.TareaRequest;
+import com.viajeo.controller.TareaDto.TareaResponse;
+import com.viajeo.controller.TareaDto.TareaUpdateRequest;
 import com.viajeo.models.Tarea;
 import com.viajeo.models.Usuario;
 import com.viajeo.models.enums.EstadoTarea;

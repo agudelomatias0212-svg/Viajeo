@@ -1,9 +1,9 @@
-package com.viajeo.dto;
+package com.viajeo.controller;
 
 import java.time.Instant;
 import java.time.LocalDateTime;
 
-import com.viajeo.config.Zonas;
+import com.viajeo.Zonas;
 import com.viajeo.models.Cliente;
 import com.viajeo.models.Tarea;
 import com.viajeo.models.Usuario;

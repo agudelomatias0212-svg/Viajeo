@@ -1,4 +1,4 @@
-package com.viajeo.dto;
+package com.viajeo.controller;
 
 import java.math.BigDecimal;
 import java.time.Instant;
@@ -6,9 +6,9 @@ import java.time.LocalDate;
 import java.time.LocalDateTime;
 import java.util.List;
 
-import com.viajeo.dto.PasajeroDto.PasajeroResponse;
-import com.viajeo.dto.ServicioDto.ServicioResponse;
-import com.viajeo.dto.TareaDto.TareaResponse;
+import com.viajeo.controller.PasajeroDto.PasajeroResponse;
+import com.viajeo.controller.ServicioDto.ServicioResponse;
+import com.viajeo.controller.TareaDto.TareaResponse;
 import com.viajeo.models.enums.EstadoViaje;
 import com.viajeo.models.enums.TipoVenta;
 

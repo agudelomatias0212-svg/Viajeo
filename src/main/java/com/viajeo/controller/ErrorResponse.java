@@ -1,4 +1,4 @@
-package com.viajeo.exception;
+package com.viajeo.controller;
 
 import java.time.Instant;
 import java.util.List;

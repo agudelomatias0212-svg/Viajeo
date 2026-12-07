@@ -6,12 +6,11 @@ import java.util.List;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import com.viajeo.dto.ClienteDto.AutorizacionRequest;
-import com.viajeo.dto.ClienteDto.AutorizacionResponse;
-import com.viajeo.dto.ClienteDto.ClienteRequest;
-import com.viajeo.dto.ClienteDto.ClienteResponse;
-import com.viajeo.dto.ClienteDto.ClienteUpdateRequest;
-import com.viajeo.exception.ApiException;
+import com.viajeo.controller.ClienteDto.AutorizacionRequest;
+import com.viajeo.controller.ClienteDto.AutorizacionResponse;
+import com.viajeo.controller.ClienteDto.ClienteRequest;
+import com.viajeo.controller.ClienteDto.ClienteResponse;
+import com.viajeo.controller.ClienteDto.ClienteUpdateRequest;
 import com.viajeo.models.AutorizacionDatos;
 import com.viajeo.models.Cliente;
 import com.viajeo.repository.AutorizacionDatosRepository;

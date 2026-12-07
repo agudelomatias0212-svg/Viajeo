@@ -15,7 +15,7 @@ import java.util.Set;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import com.viajeo.config.Zonas;
+import com.viajeo.Zonas;
 import com.viajeo.models.ReglaTarea;
 import com.viajeo.models.SegmentoVuelo;
 import com.viajeo.models.Servicio;

@@ -1,4 +1,4 @@
-package com.viajeo.config;
+package com.viajeo;
 
 import java.util.List;
 
@@ -41,13 +41,13 @@ public class DatosIniciales implements CommandLineRunner {
     private final UsuarioRepository usuarioRepo;
     private final ContrasenaService contrasenaService;
 
-    @Value("${viajeo.admin.email:}")
+    @Value("${ADMIN_EMAIL:}")
     private String adminEmail;
-    @Value("${viajeo.admin.password:}")
+    @Value("${ADMIN_PASSWORD:}")
     private String adminPassword;
-    @Value("${viajeo.admin.nombres:Administrador}")
+    @Value("${ADMIN_NOMBRES:Administrador}")
     private String adminNombres;
-    @Value("${viajeo.admin.apellidos:Viajeo}")
+    @Value("${ADMIN_APELLIDOS:Viajeo}")
     private String adminApellidos;
 
     public DatosIniciales(ReglaTareaRepository reglaRepo, AeropuertoRepository aeropuertoRepo,

@@ -5,9 +5,8 @@ import java.util.List;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import com.viajeo.dto.UsuarioDto.CambioContrasenaRequest;
-import com.viajeo.dto.UsuarioDto.UsuarioResponse;
-import com.viajeo.exception.ApiException;
+import com.viajeo.controller.UsuarioDto.CambioContrasenaRequest;
+import com.viajeo.controller.UsuarioDto.UsuarioResponse;
 import com.viajeo.models.Usuario;
 import com.viajeo.models.enums.Rol;
 import com.viajeo.repository.UsuarioRepository;

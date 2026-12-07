@@ -8,11 +8,10 @@ import java.util.List;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import com.viajeo.config.Zonas;
-import com.viajeo.dto.AbonoDto.AbonoRequest;
-import com.viajeo.dto.AbonoDto.AbonoResponse;
-import com.viajeo.dto.AbonoDto.AbonosViaje;
-import com.viajeo.exception.ApiException;
+import com.viajeo.Zonas;
+import com.viajeo.controller.AbonoDto.AbonoRequest;
+import com.viajeo.controller.AbonoDto.AbonoResponse;
+import com.viajeo.controller.AbonoDto.AbonosViaje;
 import com.viajeo.models.Abono;
 import com.viajeo.models.Usuario;
 import com.viajeo.models.Viaje;

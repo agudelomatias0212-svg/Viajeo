@@ -19,7 +19,6 @@ import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilde
 
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.viajeo.config.Zonas;
 
 /**
  * Recorrido completo por la API, igual al que se muestra en Swagger en la sustentación:

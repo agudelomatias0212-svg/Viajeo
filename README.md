@@ -88,7 +88,8 @@ el viaje o uno de sus servicios:
 
 ## Cómo arrancar
 
-1. En el `.env` (junto al `pom.xml`) van las líneas de la base de datos (ver `.env.example`):
+1. En el `.env` (junto al `pom.xml`) van las tres líneas de la base de datos. Ese archivo no está en el repositorio
+   (tiene la contraseña), así que hay que crearlo:
    ```
    SPRING_DATASOURCE_URL=jdbc:mariadb://localhost:3090/viajeo?createDatabaseIfNotExist=true
    SPRING_DATASOURCE_USERNAME=root
@@ -176,4 +177,4 @@ El login no usa token: guarda en el navegador el id, el email y el rol que respo
   (igual que en el ejemplo del instructor). El rol es un dato del usuario; todavía no restringe nada.
 - **Lo que quedó por fuera a propósito:** pasajeros, abonos, proveedores y el detalle de los vuelos.
   El proyecto se redujo a login, registro y dos funcionalidades para la entrega.
-- **Git:** control local con Conventional Commits. No se sube a GitHub.
+- **Git:** commits con Conventional Commits. El `.env` nunca se sube: está en el `.gitignore`.

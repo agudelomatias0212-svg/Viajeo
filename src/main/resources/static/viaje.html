@@ -1,0 +1,422 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Viajeo · Detalle del viaje</title>
+    <link rel="stylesheet" href="css/estilos.css">
+</head>
+<body>
+<header class="barra" id="barra"></header>
+
+<main class="pagina">
+    <div class="encabezado">
+        <div>
+            <p class="ruta">Viajes / Detalle</p>
+            <div class="titulo-con-estado">
+                <h1 id="titulo">Viaje</h1>
+                <span id="estado"></span>
+            </div>
+            <p class="sub" id="subtitulo"></p>
+        </div>
+        <div class="acciones">
+            <button type="button" class="boton oculto" id="botonEditar">Editar</button>
+            <button type="button" class="boton oculto" id="botonCancelar">Cancelar viaje</button>
+            <button type="button" class="boton negro oculto" id="botonConfirmar">Confirmar viaje</button>
+        </div>
+    </div>
+
+    <div id="mensaje" class="oculto"></div>
+
+    <p class="aviso oculto" id="aviso">
+        Al confirmar el viaje, el sistema crea automáticamente las tareas: check-in de cada vuelo (48 h antes),
+        confirmar hotel (3 días antes) y confirmar traslado (2 días antes).
+    </p>
+
+    <!-- Editar los datos generales del viaje -->
+    <form class="tarjeta oculto" id="formularioViaje" style="margin-bottom: 20px;">
+        <h2>Editar viaje</h2>
+        <div class="fila">
+            <div class="campo">
+                <label for="viajeDestino">Destino *</label>
+                <input type="text" id="viajeDestino" required>
+            </div>
+            <div class="campo">
+                <label for="viajeTipoVenta">Tipo de venta *</label>
+                <select id="viajeTipoVenta">
+                    <option value="PAQUETE">Paquete</option>
+                    <option value="SOLO_TIQUETE">Solo tiquete aéreo</option>
+                    <option value="SOLO_HOTEL">Solo hotel</option>
+                    <option value="OTRO">Otro servicio</option>
+                </select>
+            </div>
+        </div>
+        <div class="campo">
+            <label for="viajeObservaciones">Observaciones</label>
+            <textarea id="viajeObservaciones" rows="2"></textarea>
+        </div>
+        <div class="pie-formulario">
+            <button type="button" class="boton pequeno" id="botonCerrarEdicion">Cancelar</button>
+            <button type="submit" class="boton negro pequeno">Guardar cambios</button>
+        </div>
+    </form>
+
+    <div class="columnas mitad">
+        <!-- Servicios -->
+        <section class="tarjeta">
+            <h2>Servicios</h2>
+            <div id="servicios"></div>
+
+            <form id="formularioServicio" class="oculto">
+                <hr class="separador">
+                <h2 id="tituloServicio">Agregar servicio</h2>
+                <div class="fila">
+                    <div class="campo">
+                        <label for="servicioTipo">Tipo *</label>
+                        <select id="servicioTipo">
+                            <option value="VUELO">Vuelo</option>
+                            <option value="HOTEL">Hotel</option>
+                            <option value="TRASLADO">Traslado</option>
+                            <option value="SEGURO">Seguro</option>
+                            <option value="OTRO">Otro</option>
+                        </select>
+                    </div>
+                    <div class="campo">
+                        <label for="servicioDescripcion">Descripción *</label>
+                        <input type="text" id="servicioDescripcion" placeholder="Avianca AV 254 · BOG → CUN" required>
+                    </div>
+                </div>
+                <div class="fila">
+                    <div class="campo">
+                        <label for="servicioInicio">Fecha y hora de inicio</label>
+                        <input type="datetime-local" id="servicioInicio">
+                    </div>
+                    <div class="campo">
+                        <label for="servicioFin">Fecha y hora de fin</label>
+                        <input type="datetime-local" id="servicioFin">
+                    </div>
+                </div>
+                <div class="fila">
+                    <div class="campo">
+                        <label for="servicioPrecio">Precio al cliente *</label>
+                        <input type="number" id="servicioPrecio" min="0" step="1000" placeholder="1200000" required>
+                    </div>
+                    <div class="campo">
+                        <label for="servicioCosto">Costo para la agencia *</label>
+                        <input type="number" id="servicioCosto" min="0" step="1000" placeholder="1000000" required>
+                    </div>
+                </div>
+                <p class="sub" style="margin-bottom: 14px;">Vuelo, hotel y traslado necesitan fecha de inicio: con ella se calcula su tarea.</p>
+                <div class="pie-formulario">
+                    <button type="button" class="boton pequeno oculto" id="botonSoltarServicio">Cancelar edición</button>
+                    <button type="submit" class="boton negro pequeno" id="botonGuardarServicio">Agregar servicio</button>
+                </div>
+            </form>
+        </section>
+
+        <div class="apilado">
+            <!-- Resumen calculado -->
+            <section class="tarjeta">
+                <h2>Resumen</h2>
+                <div class="cifras">
+                    <div class="cifra">
+                        <div class="nombre">Precio de venta</div>
+                        <div class="valor" id="total">$0</div>
+                    </div>
+                    <div class="cifra">
+                        <div class="nombre">Costo</div>
+                        <div class="valor" id="costo">$0</div>
+                    </div>
+                    <div class="cifra destacada">
+                        <div class="nombre">Ganancia del viaje</div>
+                        <div class="valor" id="ganancia">$0</div>
+                    </div>
+                </div>
+                <p class="sub" style="margin-top: 12px;">Se calcula sumando los servicios; no se guarda en la base de datos.</p>
+            </section>
+
+            <!-- Tareas automáticas -->
+            <section class="tarjeta">
+                <h2>Tareas del viaje</h2>
+                <ul class="lista" id="tareas"></ul>
+            </section>
+        </div>
+    </div>
+</main>
+
+<script src="js/api.js"></script>
+<script>
+    const usuario = pintarBarra("viajes");
+    const idViaje = parametro("id");
+    const SIGLAS = { VUELO: "VUE", HOTEL: "HOT", TRASLADO: "TRA", SEGURO: "SEG", OTRO: "OTR" };
+
+    let viaje = null;
+    let servicios = [];
+    let idServicioEditado = null; // null = el formulario agrega; con id = edita ese servicio
+
+    // ---------- Cargar y pintar ----------
+
+    async function cargar() {
+        try {
+            const [datosViaje, listaServicios, resumen, tareas, usuarios] = await Promise.all([
+                obtener("/viajes/" + idViaje),
+                obtener("/servicios/viaje/" + idViaje),
+                obtener("/viajes/" + idViaje + "/resumen"),
+                obtener("/tareas/viaje/" + idViaje),
+                obtener("/usuarios")
+            ]);
+            viaje = datosViaje;
+            servicios = listaServicios;
+            const cliente = await obtener("/clientes/" + viaje.idCliente);
+            const usuariosPorId = porId(usuarios);
+
+            pintarEncabezado(cliente, usuariosPorId[viaje.idAsesor]);
+            pintarServicios();
+            pintarResumen(resumen);
+            pintarTareas(tareas, usuariosPorId);
+        } catch (error) {
+            mostrarMensaje(error.message, true);
+        }
+    }
+
+    function pintarEncabezado(cliente, asesor) {
+        document.getElementById("titulo").textContent = nombreCompleto(cliente) + " · " + viaje.destino;
+        document.getElementById("estado").innerHTML = pastillaViaje(viaje.estado);
+        let subtitulo = nombreTipoVenta(viaje.tipoVenta) + " · Asesor: " + (asesor ? asesor.nombres : "—");
+        if (viaje.observaciones) {
+            subtitulo += " · " + viaje.observaciones;
+        }
+        document.getElementById("subtitulo").textContent = subtitulo;
+
+        // Qué se puede hacer depende del estado del viaje.
+        const cotizado = viaje.estado === "COTIZADO";
+        const cancelado = viaje.estado === "CANCELADO";
+        document.getElementById("botonConfirmar").classList.toggle("oculto", !cotizado);
+        document.getElementById("aviso").classList.toggle("oculto", !cotizado);
+        document.getElementById("botonCancelar").classList.toggle("oculto", cancelado);
+        document.getElementById("botonEditar").classList.toggle("oculto", cancelado);
+        document.getElementById("formularioServicio").classList.toggle("oculto", cancelado);
+    }
+
+    function pintarServicios() {
+        if (servicios.length === 0) {
+            document.getElementById("servicios").innerHTML =
+                '<p class="sub">Este viaje todavía no tiene servicios. Agrega el primero aquí abajo.</p>';
+            return;
+        }
+        const cancelado = viaje.estado === "CANCELADO";
+        let html = "";
+        for (const servicio of servicios) {
+            let fechas = "Sin fecha";
+            if (servicio.fechaInicio) {
+                fechas = fechaHora(servicio.fechaInicio);
+                if (servicio.fechaFin) {
+                    fechas += " – " + fechaHora(servicio.fechaFin);
+                }
+            }
+            const enlaces = cancelado ? "" : `<div class="enlaces">
+                    <button type="button" class="enlace" onclick="editarServicio(${servicio.id})">Editar</button>
+                    <button type="button" class="enlace" onclick="quitarServicio(${servicio.id})">Quitar</button>
+                </div>`;
+            html += `<div class="servicio">
+                <div class="sigla">${SIGLAS[servicio.tipo] || "OTR"}</div>
+                <div>
+                    <div class="nombre">${esc(nombreTipoServicio(servicio.tipo))} · ${esc(servicio.descripcion)}</div>
+                    <div class="detalle">${esc(fechas)}</div>
+                </div>
+                <div class="lado">
+                    <div class="precio">${pesos(servicio.precioCliente)}</div>
+                    ${enlaces}
+                </div>
+            </div>`;
+        }
+        document.getElementById("servicios").innerHTML = html;
+    }
+
+    function pintarResumen(resumen) {
+        document.getElementById("total").textContent = pesos(resumen.total);
+        document.getElementById("costo").textContent = pesos(resumen.costo);
+        document.getElementById("ganancia").textContent = pesos(resumen.ganancia);
+    }
+
+    function pintarTareas(tareas, usuariosPorId) {
+        if (tareas.length === 0) {
+            document.getElementById("tareas").innerHTML = viaje.estado === "COTIZADO"
+                ? '<li class="vacio">Se generarán al confirmar el viaje.</li>'
+                : '<li class="vacio">Este viaje no tiene tareas.</li>';
+            return;
+        }
+        let html = "";
+        for (const tarea of tareas) {
+            const pendiente = tarea.estado === "PENDIENTE";
+            let detalle = "Vence " + fechaHora(tarea.venceEn);
+            if (tarea.estado === "COMPLETADA") {
+                const quien = usuariosPorId[tarea.completadaPor];
+                detalle = "Completada " + fechaHora(tarea.completadaEn) + (quien ? " por " + quien.nombres : "");
+            }
+            html += `<li class="item-tarea">
+                <input type="checkbox" title="Completar" ${pendiente ? "" : "disabled"} ${tarea.estado === "COMPLETADA" ? "checked" : ""}
+                       onchange="completarTarea(${tarea.id})">
+                <div>
+                    <div class="${pendiente ? "" : "tachado"}">${esc(tituloTarea(tarea))}</div>
+                    <div class="detalle">${esc(detalle)}</div>
+                </div>
+                <span class="derecha">${pastillaTarea(tarea.estado)}</span>
+            </li>`;
+        }
+        document.getElementById("tareas").innerHTML = html;
+    }
+
+    // ---------- Acciones del viaje ----------
+
+    // POST /api/viajes/{id}/confirmar -> responde las tareas que se crearon
+    document.getElementById("botonConfirmar").addEventListener("click", async function () {
+        try {
+            const creadas = await crear("/viajes/" + idViaje + "/confirmar");
+            mostrarMensaje("Viaje confirmado. Se crearon " + creadas.length +
+                (creadas.length === 1 ? " tarea automática." : " tareas automáticas."), false);
+        } catch (error) {
+            mostrarMensaje(error.message, true);
+        }
+        cargar();
+    });
+
+    // POST /api/viajes/{id}/cancelar
+    document.getElementById("botonCancelar").addEventListener("click", async function () {
+        if (!confirm("¿Cancelar este viaje? Sus tareas pendientes también se cancelan y ya no se podrá modificar.")) {
+            return;
+        }
+        try {
+            await crear("/viajes/" + idViaje + "/cancelar");
+            mostrarMensaje("Viaje cancelado. Sus tareas pendientes quedaron canceladas.", false);
+        } catch (error) {
+            mostrarMensaje(error.message, true);
+        }
+        cargar();
+    });
+
+    document.getElementById("botonEditar").addEventListener("click", function () {
+        document.getElementById("viajeDestino").value = viaje.destino;
+        document.getElementById("viajeTipoVenta").value = viaje.tipoVenta;
+        document.getElementById("viajeObservaciones").value = viaje.observaciones || "";
+        document.getElementById("formularioViaje").classList.remove("oculto");
+    });
+
+    document.getElementById("botonCerrarEdicion").addEventListener("click", function () {
+        document.getElementById("formularioViaje").classList.add("oculto");
+    });
+
+    // PUT /api/viajes/{id}
+    document.getElementById("formularioViaje").addEventListener("submit", async function (evento) {
+        evento.preventDefault();
+        try {
+            await actualizar("/viajes/" + idViaje, {
+                destino: document.getElementById("viajeDestino").value,
+                tipoVenta: document.getElementById("viajeTipoVenta").value,
+                observaciones: document.getElementById("viajeObservaciones").value || null
+            });
+            document.getElementById("formularioViaje").classList.add("oculto");
+            mostrarMensaje("Viaje actualizado.", false);
+        } catch (error) {
+            mostrarMensaje(error.message, true);
+        }
+        cargar();
+    });
+
+    // ---------- Servicios ----------
+
+    function editarServicio(idServicio) {
+        const servicio = servicios.find(s => s.id === idServicio);
+        idServicioEditado = idServicio;
+        document.getElementById("tituloServicio").textContent = "Editar servicio";
+        document.getElementById("botonGuardarServicio").textContent = "Guardar servicio";
+        document.getElementById("botonSoltarServicio").classList.remove("oculto");
+        document.getElementById("servicioTipo").value = servicio.tipo;
+        document.getElementById("servicioTipo").disabled = true; // el tipo no se cambia
+        document.getElementById("servicioDescripcion").value = servicio.descripcion;
+        document.getElementById("servicioInicio").value = paraCampo(servicio.fechaInicio);
+        document.getElementById("servicioFin").value = paraCampo(servicio.fechaFin);
+        document.getElementById("servicioPrecio").value = servicio.precioCliente;
+        document.getElementById("servicioCosto").value = servicio.costo;
+        document.getElementById("formularioServicio").scrollIntoView({ behavior: "smooth", block: "center" });
+    }
+
+    function soltarServicio() {
+        idServicioEditado = null;
+        document.getElementById("formularioServicio").reset();
+        document.getElementById("tituloServicio").textContent = "Agregar servicio";
+        document.getElementById("botonGuardarServicio").textContent = "Agregar servicio";
+        document.getElementById("botonSoltarServicio").classList.add("oculto");
+        document.getElementById("servicioTipo").disabled = false;
+    }
+
+    document.getElementById("botonSoltarServicio").addEventListener("click", soltarServicio);
+
+    // Agregar: POST /api/servicios · Editar: PUT /api/servicios/{id}
+    // En los dos casos el backend vuelve a revisar las tareas del viaje.
+    document.getElementById("formularioServicio").addEventListener("submit", async function (evento) {
+        evento.preventDefault();
+        const servicio = {
+            idViaje: Number(idViaje),
+            tipo: document.getElementById("servicioTipo").value,
+            descripcion: document.getElementById("servicioDescripcion").value,
+            fechaInicio: paraBackend(document.getElementById("servicioInicio").value),
+            fechaFin: paraBackend(document.getElementById("servicioFin").value),
+            precioCliente: Number(document.getElementById("servicioPrecio").value),
+            costo: Number(document.getElementById("servicioCosto").value)
+        };
+        try {
+            if (idServicioEditado) {
+                await actualizar("/servicios/" + idServicioEditado, servicio);
+                mostrarMensaje("Servicio actualizado. Si cambió la fecha, su tarea pendiente se movió.", false);
+            } else {
+                await crear("/servicios", servicio);
+                ocultarMensaje();
+            }
+            soltarServicio();
+        } catch (error) {
+            mostrarMensaje(error.message, true);
+        }
+        cargar();
+    });
+
+    // DELETE /api/servicios/{id}
+    async function quitarServicio(idServicio) {
+        if (!confirm("¿Quitar este servicio del viaje?")) {
+            return;
+        }
+        try {
+            await eliminar("/servicios/" + idServicio);
+            if (idServicioEditado === idServicio) {
+                soltarServicio();
+            }
+            ocultarMensaje();
+        } catch (error) {
+            mostrarMensaje(error.message, true);
+        }
+        cargar();
+    }
+
+    // ---------- Tareas ----------
+
+    // POST /api/tareas/{id}/completar
+    async function completarTarea(idTarea) {
+        try {
+            await crear("/tareas/" + idTarea + "/completar", { completadaPor: usuario.id });
+            ocultarMensaje();
+        } catch (error) {
+            mostrarMensaje(error.message, true);
+        }
+        cargar();
+    }
+
+    if (usuario) {
+        if (idViaje) {
+            cargar();
+        } else {
+            location.href = "viajes.html";
+        }
+    }
+</script>
+</body>
+</html>

@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Viajeo · Crear viaje</title>
+    <link rel="stylesheet" href="css/estilos.css">
+</head>
+<body>
+<header class="barra" id="barra"></header>
+
+<main class="pagina">
+    <form id="formulario">
+        <div class="encabezado">
+            <div>
+                <p class="ruta">Viajes / Nuevo viaje</p>
+                <h1>Crear viaje</h1>
+            </div>
+            <div class="acciones">
+                <a class="boton" href="viajes.html">Cancelar</a>
+                <button type="submit" class="boton negro">Guardar viaje</button>
+            </div>
+        </div>
+
+        <div id="mensaje" class="oculto"></div>
+
+        <div class="columnas">
+            <section class="tarjeta">
+                <h2>Datos generales</h2>
+                <div class="campo">
+                    <label for="cliente">Cliente *</label>
+                    <select id="cliente" required></select>
+                </div>
+                <div class="campo">
+                    <span class="etiqueta">Tipo de venta *</span>
+                    <div class="opciones">
+                        <label><input type="radio" name="tipoVenta" value="PAQUETE" checked> Paquete</label>
+                        <label><input type="radio" name="tipoVenta" value="SOLO_TIQUETE"> Solo tiquete aéreo</label>
+                        <label><input type="radio" name="tipoVenta" value="SOLO_HOTEL"> Solo hotel</label>
+                        <label><input type="radio" name="tipoVenta" value="OTRO"> Otro servicio</label>
+                    </div>
+                </div>
+                <div class="campo">
+                    <label for="destino">Destino *</label>
+                    <input type="text" id="destino" placeholder="Cancún, México" required>
+                </div>
+                <div class="campo">
+                    <label for="asesor">Asesor responsable *</label>
+                    <select id="asesor" required></select>
+                </div>
+                <div class="campo">
+                    <label for="observaciones">Observaciones</label>
+                    <textarea id="observaciones" rows="3" placeholder="Prefiere asiento de ventana..."></textarea>
+                </div>
+            </section>
+
+            <aside class="tarjeta punteada">
+                <h2>Paso 1 de 2</h2>
+                <ul class="lista">
+                    <li>
+                        <strong>1. Datos generales del viaje</strong>
+                        <p class="sub">Esta pantalla</p>
+                    </li>
+                    <li>
+                        <strong>2. Servicios</strong>
+                        <p class="sub">Se agregan en el detalle del viaje: vuelo, hotel, traslado, seguro u otro.</p>
+                    </li>
+                    <li>
+                        <p class="sub">Al guardar, el viaje queda en estado <strong>Cotizado</strong> y se abre su detalle.</p>
+                    </li>
+                </ul>
+            </aside>
+        </div>
+    </form>
+</main>
+
+<script src="js/api.js"></script>
+<script>
+    const usuario = pintarBarra("viajes");
+
+    async function cargar() {
+        try {
+            const [clientes, usuarios] = await Promise.all([obtener("/clientes"), obtener("/usuarios")]);
+            const preseleccionado = parametro("cliente");
+
+            let opciones = '<option value="">Selecciona un cliente</option>';
+            for (const cliente of clientes) {
+                const elegido = String(cliente.id) === preseleccionado ? " selected" : "";
+                opciones += `<option value="${cliente.id}"${elegido}>${esc(nombreCompleto(cliente))} · ${esc(cliente.telefono)}</option>`;
+            }
+            document.getElementById("cliente").innerHTML = opciones;
+            if (clientes.length === 0) {
+                mostrarMensaje("Primero registra un cliente para poder crearle un viaje.", true);
+            }
+
+            // Por defecto el asesor es quien inició sesión.
+            opciones = "";
+            for (const asesor of usuarios) {
+                const elegido = asesor.id === usuario.id ? " selected" : "";
+                opciones += `<option value="${asesor.id}"${elegido}>${esc(nombreCompleto(asesor))}</option>`;
+            }
+            document.getElementById("asesor").innerHTML = opciones;
+        } catch (error) {
+            mostrarMensaje(error.message, true);
+        }
+    }
+
+    // POST /api/viajes
+    document.getElementById("formulario").addEventListener("submit", async function (evento) {
+        evento.preventDefault();
+        try {
+            const viaje = await crear("/viajes", {
+                idCliente: Number(document.getElementById("cliente").value),
+                idAsesor: Number(document.getElementById("asesor").value),
+                tipoVenta: document.querySelector('input[name="tipoVenta"]:checked').value,
+                destino: document.getElementById("destino").value,
+                observaciones: document.getElementById("observaciones").value || null
+            });
+            location.href = "viaje.html?id=" + viaje.id;
+        } catch (error) {
+            mostrarMensaje(error.message, true);
+        }
+    });
+
+    if (usuario) {
+        cargar();
+    }
+</script>
+</body>
+</html>

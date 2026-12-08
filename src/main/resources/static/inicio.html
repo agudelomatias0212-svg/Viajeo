@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Viajeo · Inicio</title>
+    <link rel="stylesheet" href="css/estilos.css">
+</head>
+<body>
+<header class="barra" id="barra"></header>
+
+<main class="pagina">
+    <div class="encabezado">
+        <div>
+            <h1 id="saludo">Hola</h1>
+            <p class="sub" id="hoy"></p>
+        </div>
+        <div class="acciones">
+            <a class="boton" href="cliente.html">+ Nuevo cliente</a>
+            <a class="boton negro" href="viaje-nuevo.html">+ Nuevo viaje</a>
+        </div>
+    </div>
+
+    <div id="mensaje" class="oculto"></div>
+
+    <div class="columnas mitad">
+        <section class="tarjeta">
+            <div class="cabecera">
+                <h2>Tareas del día</h2>
+                <span class="contador" id="cantidadTareas">0</span>
+            </div>
+            <ul class="lista" id="tareasDelDia"></ul>
+            <hr class="separador">
+            <h2>Próximas tareas</h2>
+            <ul class="lista" id="tareasProximas"></ul>
+        </section>
+
+        <section class="tarjeta">
+            <div class="cabecera">
+                <h2>Últimos viajes</h2>
+                <a class="enlace" href="viajes.html">Ver todos</a>
+            </div>
+            <ul class="lista" id="ultimosViajes"></ul>
+        </section>
+    </div>
+</main>
+
+<script src="js/api.js"></script>
+<script>
+    const usuario = pintarBarra("inicio");
+
+    function saludo() {
+        const hora = new Date().getHours();
+        if (hora < 12) {
+            return "Buenos días";
+        }
+        return hora < 19 ? "Buenas tardes" : "Buenas noches";
+    }
+
+    async function cargar() {
+        document.getElementById("saludo").textContent = saludo() + ", " + (usuario.nombres || "");
+        const hoy = new Date().toLocaleDateString("es-CO", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+        document.getElementById("hoy").textContent = hoy.charAt(0).toUpperCase() + hoy.slice(1);
+
+        try {
+            const [tareas, viajes, clientes] = await Promise.all([
+                obtener("/tareas/estado/PENDIENTE"),
+                obtener("/viajes"),
+                obtener("/clientes")
+            ]);
+            const clientesPorId = porId(clientes);
+            const viajesPorId = porId(viajes);
+            pintarTareas(tareas, viajesPorId, clientesPorId);
+            pintarViajes(viajes, clientesPorId);
+        } catch (error) {
+            mostrarMensaje(error.message, true);
+        }
+    }
+
+    function filaTarea(tarea, viajesPorId, clientesPorId) {
+        const viaje = viajesPorId[tarea.idViaje];
+        const cliente = viaje ? clientesPorId[viaje.idCliente] : null;
+        const momento = momentoTarea(tarea);
+        const cuando = momento === "vencida" ? "Vencida · " + fechaHora(tarea.venceEn) : "Vence " + fechaHora(tarea.venceEn);
+        return `<li class="item-tarea">
+            <input type="checkbox" title="Completar" onchange="completar(${tarea.id})">
+            <div>
+                <div>${esc(tituloTarea(tarea))}</div>
+                <div class="detalle">${esc(nombreCompleto(cliente))} · ${esc(cuando)}</div>
+            </div>
+            <a class="enlace derecha" href="viaje.html?id=${tarea.idViaje}">Ver viaje</a>
+        </li>`;
+    }
+
+    function pintarTareas(tareas, viajesPorId, clientesPorId) {
+        tareas.sort((a, b) => a.venceEn.localeCompare(b.venceEn));
+        const delDia = tareas.filter(tarea => momentoTarea(tarea) !== "proxima");
+        const proximas = tareas.filter(tarea => momentoTarea(tarea) === "proxima").slice(0, 5);
+
+        document.getElementById("cantidadTareas").textContent = delDia.length;
+        document.getElementById("tareasDelDia").innerHTML = delDia.length
+            ? delDia.map(tarea => filaTarea(tarea, viajesPorId, clientesPorId)).join("")
+            : '<li class="vacio">No hay tareas para hoy ni vencidas.</li>';
+        document.getElementById("tareasProximas").innerHTML = proximas.length
+            ? proximas.map(tarea => filaTarea(tarea, viajesPorId, clientesPorId)).join("")
+            : '<li class="vacio">No hay tareas próximas. Se crean solas al confirmar un viaje.</li>';
+    }
+
+    function pintarViajes(viajes, clientesPorId) {
+        const ultimos = viajes.slice().sort((a, b) => b.id - a.id).slice(0, 6);
+        document.getElementById("ultimosViajes").innerHTML = ultimos.length
+            ? ultimos.map(viaje => `<li class="item-fila">
+                    <div>
+                        <div><a class="enlace" href="viaje.html?id=${viaje.id}"><strong>${esc(nombreCompleto(clientesPorId[viaje.idCliente]))}</strong></a></div>
+                        <div class="sub">${esc(viaje.destino)} · ${esc(nombreTipoVenta(viaje.tipoVenta))}</div>
+                    </div>
+                    ${pastillaViaje(viaje.estado)}
+                </li>`).join("")
+            : '<li class="vacio">Todavía no hay viajes.</li>';
+    }
+
+    // POST /api/tareas/{id}/completar
+    async function completar(idTarea) {
+        try {
+            await crear("/tareas/" + idTarea + "/completar", { completadaPor: usuario.id });
+            ocultarMensaje();
+        } catch (error) {
+            mostrarMensaje(error.message, true);
+        }
+        cargar();
+    }
+
+    if (usuario) {
+        cargar();
+    }
+</script>
+</body>
+</html>

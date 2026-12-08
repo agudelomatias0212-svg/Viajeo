@@ -150,6 +150,26 @@ $env:JAVA_HOME="$env:USERPROFILE\.jdks\openjdk-17.0.2"; .\mvnw.cmd test
 - `ViajeoServiceTests` (13) — registro y login, reglas del viaje y las tareas automáticas.
 - `ViajeoApiTests` (3) — registro y login por la API, el flujo completo de un viaje y Swagger.
 
+## Frontend (solo en la rama `frontend`)
+
+Pantallas en HTML, CSS y JavaScript puro, siguiendo el mockup de Figma. Están en
+`src/main/resources/static` y las sirve el mismo Spring Boot: al arrancar el proyecto,
+http://localhost:8080 abre el login. No se cambió ninguna clase de Java.
+
+| Archivo | Pantalla |
+|---|---|
+| `index.html` | Login y crear cuenta |
+| `inicio.html` | Tareas del día, próximas tareas y últimos viajes |
+| `clientes.html`, `cliente.html` | Lista de clientes; registrar y editar |
+| `viajes.html`, `viaje-nuevo.html` | Lista de viajes con filtros; crear viaje |
+| `viaje.html` | Detalle: servicios, resumen, confirmar, cancelar y tareas |
+| `tareas.html` | Tareas por pestañas (hoy, vencidas, próximas, completadas, canceladas) |
+| `js/api.js` | Las llamadas a `/api/...` con `fetch` y la sesión |
+| `css/estilos.css` | Estilos del mockup |
+
+El login no usa token: guarda en el navegador el id, el email y el rol que responde
+`/api/usuarios/login`. Ese id se envía como `idAsesor` o `completadaPor`.
+
 ## Notas
 
 - **Sin permisos:** como no hay token, cualquier petición puede usar cualquier endpoint

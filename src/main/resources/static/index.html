@@ -1,0 +1,124 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Viajeo · Iniciar sesión</title>
+    <link rel="stylesheet" href="css/estilos.css">
+</head>
+<body>
+<div class="fondo-login">
+    <div class="caja-login">
+        <div class="marca">
+            <span class="logo">VIAJEO</span>
+            <p>Conecta y organiza tu agencia</p>
+        </div>
+
+        <div id="mensaje" class="oculto"></div>
+
+        <!-- Iniciar sesión -->
+        <form id="formularioLogin">
+            <h1>Iniciar sesión</h1>
+            <div class="campo">
+                <label for="loginEmail">Correo electrónico</label>
+                <input type="email" id="loginEmail" placeholder="nombre@agencia.com" required>
+            </div>
+            <div class="campo">
+                <label for="loginContrasena">Contraseña</label>
+                <input type="password" id="loginContrasena" placeholder="••••••••" required>
+            </div>
+            <button type="submit" class="boton negro ancho">Ingresar</button>
+            <p class="cambio">¿No tienes cuenta?
+                <button type="button" class="enlace" onclick="verFormulario('registro')">Crear cuenta</button>
+            </p>
+        </form>
+
+        <!-- Registro -->
+        <form id="formularioRegistro" class="oculto">
+            <h1>Crear cuenta</h1>
+            <div class="fila">
+                <div class="campo">
+                    <label for="registroNombres">Nombres</label>
+                    <input type="text" id="registroNombres" required>
+                </div>
+                <div class="campo">
+                    <label for="registroApellidos">Apellidos</label>
+                    <input type="text" id="registroApellidos" required>
+                </div>
+            </div>
+            <div class="campo">
+                <label for="registroEmail">Correo electrónico</label>
+                <input type="email" id="registroEmail" placeholder="nombre@agencia.com" required>
+            </div>
+            <div class="campo">
+                <label for="registroContrasena">Contraseña (mínimo 8 caracteres)</label>
+                <input type="password" id="registroContrasena" minlength="8" maxlength="60" required>
+            </div>
+            <button type="submit" class="boton negro ancho">Crear cuenta</button>
+            <p class="cambio">¿Ya tienes cuenta?
+                <button type="button" class="enlace" onclick="verFormulario('login')">Iniciar sesión</button>
+            </p>
+        </form>
+    </div>
+</div>
+
+<script src="js/api.js"></script>
+<script>
+    // Si ya hay una sesión guardada, entra directo.
+    if (usuarioActual()) {
+        location.href = "inicio.html";
+    }
+
+    const formularioLogin = document.getElementById("formularioLogin");
+    const formularioRegistro = document.getElementById("formularioRegistro");
+
+    function verFormulario(cual) {
+        ocultarMensaje();
+        formularioLogin.classList.toggle("oculto", cual !== "login");
+        formularioRegistro.classList.toggle("oculto", cual !== "registro");
+    }
+
+    // Login: POST /api/usuarios/login
+    formularioLogin.addEventListener("submit", async function (evento) {
+        evento.preventDefault();
+        try {
+            const sesion = await crear("/usuarios/login", {
+                email: document.getElementById("loginEmail").value,
+                contrasena: document.getElementById("loginContrasena").value
+            });
+            // El login responde id, email y rol; el nombre se pide aparte para la barra.
+            const usuario = await obtener("/usuarios/" + sesion.id);
+            guardarSesion({
+                id: sesion.id,
+                email: sesion.email,
+                rol: sesion.rol,
+                nombres: usuario.nombres,
+                apellidos: usuario.apellidos
+            });
+            location.href = "inicio.html";
+        } catch (error) {
+            mostrarMensaje(error.message, true);
+        }
+    });
+
+    // Registro: POST /api/usuarios/registro
+    formularioRegistro.addEventListener("submit", async function (evento) {
+        evento.preventDefault();
+        try {
+            const usuario = await crear("/usuarios/registro", {
+                nombres: document.getElementById("registroNombres").value,
+                apellidos: document.getElementById("registroApellidos").value,
+                email: document.getElementById("registroEmail").value,
+                contrasena: document.getElementById("registroContrasena").value
+            });
+            formularioRegistro.reset();
+            verFormulario("login");
+            document.getElementById("loginEmail").value = usuario.email;
+            mostrarMensaje("Cuenta creada. Ya puedes iniciar sesión.", false);
+        } catch (error) {
+            mostrarMensaje(error.message, true);
+        }
+    });
+</script>
+</body>
+</html>

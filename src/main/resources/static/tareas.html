@@ -1,0 +1,149 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Viajeo · Tareas</title>
+    <link rel="stylesheet" href="css/estilos.css">
+</head>
+<body>
+<header class="barra" id="barra"></header>
+
+<main class="pagina">
+    <div class="encabezado">
+        <div>
+            <h1>Tareas</h1>
+            <p class="sub">Se crean solas al confirmar un viaje</p>
+        </div>
+    </div>
+
+    <div id="mensaje" class="oculto"></div>
+
+    <div class="pestanas" id="pestanas"></div>
+
+    <table>
+        <thead>
+        <tr>
+            <th style="width: 40px;"></th>
+            <th>Tarea</th>
+            <th>Origen</th>
+            <th>Cliente / Viaje</th>
+            <th>Fecha límite</th>
+            <th>Asignada a</th>
+            <th></th>
+        </tr>
+        </thead>
+        <tbody id="filas"></tbody>
+    </table>
+</main>
+
+<script src="js/api.js"></script>
+<script>
+    const usuario = pintarBarra("tareas");
+    const PESTANAS = [
+        ["hoy", "Hoy"],
+        ["vencida", "Vencidas"],
+        ["proxima", "Próximas"],
+        ["completada", "Completadas"],
+        ["cancelada", "Canceladas"]
+    ];
+
+    let tareas = [];
+    let viajesPorId = {};
+    let clientesPorId = {};
+    let usuariosPorId = {};
+    let pestanaActiva = null;
+
+    async function cargar() {
+        try {
+            const [listaTareas, viajes, clientes, usuarios] = await Promise.all([
+                obtener("/tareas"), obtener("/viajes"), obtener("/clientes"), obtener("/usuarios")
+            ]);
+            tareas = listaTareas.sort((a, b) => a.venceEn.localeCompare(b.venceEn));
+            viajesPorId = porId(viajes);
+            clientesPorId = porId(clientes);
+            usuariosPorId = porId(usuarios);
+            // La primera vez se abre la primera pestaña que tenga tareas.
+            if (pestanaActiva === null) {
+                const conTareas = PESTANAS.find(([clave]) => deLaPestana(clave).length > 0);
+                pestanaActiva = conTareas ? conTareas[0] : "hoy";
+            }
+            pintar();
+        } catch (error) {
+            mostrarMensaje(error.message, true);
+        }
+    }
+
+    // A qué pestaña pertenece una tarea.
+    function grupo(tarea) {
+        if (tarea.estado === "COMPLETADA") {
+            return "completada";
+        }
+        if (tarea.estado === "CANCELADA") {
+            return "cancelada";
+        }
+        return momentoTarea(tarea); // "hoy", "vencida" o "proxima"
+    }
+
+    function deLaPestana(clave) {
+        return tareas.filter(tarea => grupo(tarea) === clave);
+    }
+
+    function pintar() {
+        let botones = "";
+        for (const [clave, nombre] of PESTANAS) {
+            const cantidad = deLaPestana(clave).length;
+            botones += `<button type="button" class="${clave === pestanaActiva ? "activo" : ""}"
+                onclick="cambiarPestana('${clave}')">${nombre} (${cantidad})</button>`;
+        }
+        document.getElementById("pestanas").innerHTML = botones;
+
+        const visibles = deLaPestana(pestanaActiva);
+        if (visibles.length === 0) {
+            document.getElementById("filas").innerHTML =
+                '<tr><td class="vacio" colspan="7">No hay tareas en esta pestaña.</td></tr>';
+            return;
+        }
+        let html = "";
+        for (const tarea of visibles) {
+            const viaje = viajesPorId[tarea.idViaje];
+            const cliente = viaje ? clientesPorId[viaje.idCliente] : null;
+            const responsable = usuariosPorId[tarea.idResponsable];
+            const pendiente = tarea.estado === "PENDIENTE";
+            html += `<tr>
+                <td><input type="checkbox" title="Completar" style="width:16px;height:16px;accent-color:#111"
+                    ${pendiente ? "" : "disabled"} ${tarea.estado === "COMPLETADA" ? "checked" : ""}
+                    onchange="completar(${tarea.id})"></td>
+                <td class="fuerte ${pendiente ? "" : "tachado"}">${esc(tituloTarea(tarea))}</td>
+                <td><span class="pastilla llena">Automática</span></td>
+                <td>${esc(nombreCompleto(cliente))} · ${esc(viaje ? viaje.destino : "—")}</td>
+                <td>${esc(fechaHora(tarea.venceEn))}</td>
+                <td>${esc(responsable ? responsable.nombres : "—")}</td>
+                <td class="derecha"><a class="enlace" href="viaje.html?id=${tarea.idViaje}">Ver viaje</a></td>
+            </tr>`;
+        }
+        document.getElementById("filas").innerHTML = html;
+    }
+
+    function cambiarPestana(clave) {
+        pestanaActiva = clave;
+        pintar();
+    }
+
+    // POST /api/tareas/{id}/completar
+    async function completar(idTarea) {
+        try {
+            await crear("/tareas/" + idTarea + "/completar", { completadaPor: usuario.id });
+            ocultarMensaje();
+        } catch (error) {
+            mostrarMensaje(error.message, true);
+        }
+        cargar();
+    }
+
+    if (usuario) {
+        cargar();
+    }
+</script>
+</body>
+</html>

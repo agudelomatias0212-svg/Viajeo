@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Viajeo · Clientes</title>
+    <link rel="stylesheet" href="css/estilos.css">
+</head>
+<body>
+<header class="barra" id="barra"></header>
+
+<main class="pagina">
+    <div class="encabezado">
+        <div>
+            <h1>Clientes</h1>
+            <p class="sub" id="cantidad"></p>
+        </div>
+        <div class="acciones">
+            <a class="boton negro" href="cliente.html">+ Nuevo cliente</a>
+        </div>
+    </div>
+
+    <div id="mensaje" class="oculto"></div>
+
+    <div class="filtros">
+        <input type="search" id="busqueda" placeholder="Buscar por nombre o teléfono...">
+    </div>
+
+    <table>
+        <thead>
+        <tr>
+            <th>Nombre</th>
+            <th>Teléfono</th>
+            <th>Correo</th>
+            <th>Viajes</th>
+            <th>Último viaje</th>
+            <th></th>
+        </tr>
+        </thead>
+        <tbody id="filas"></tbody>
+    </table>
+</main>
+
+<script src="js/api.js"></script>
+<script>
+    const usuario = pintarBarra("clientes");
+    let clientes = [];
+    let viajes = [];
+
+    async function cargar() {
+        try {
+            [clientes, viajes] = await Promise.all([obtener("/clientes"), obtener("/viajes")]);
+            document.getElementById("cantidad").textContent =
+                clientes.length + (clientes.length === 1 ? " cliente registrado" : " clientes registrados");
+            pintar();
+        } catch (error) {
+            mostrarMensaje(error.message, true);
+        }
+    }
+
+    function pintar() {
+        const texto = document.getElementById("busqueda").value.trim().toLowerCase();
+        const visibles = clientes.filter(cliente =>
+            nombreCompleto(cliente).toLowerCase().includes(texto) || cliente.telefono.includes(texto.replaceAll(" ", "")));
+
+        if (visibles.length === 0) {
+            document.getElementById("filas").innerHTML =
+                '<tr><td class="vacio" colspan="6">No hay clientes para mostrar.</td></tr>';
+            return;
+        }
+        let html = "";
+        for (const cliente of visibles) {
+            // Viajes de este cliente; el último es el de id más alto.
+            const suyos = viajes.filter(viaje => viaje.idCliente === cliente.id).sort((a, b) => b.id - a.id);
+            const ultimo = suyos.length
+                ? `<a class="enlace" href="viaje.html?id=${suyos[0].id}">${esc(suyos[0].destino)}</a>`
+                : "—";
+            html += `<tr>
+                <td class="fuerte">${esc(nombreCompleto(cliente))}</td>
+                <td>${esc(cliente.telefono)}</td>
+                <td>${esc(cliente.email || "—")}</td>
+                <td>${suyos.length}</td>
+                <td>${ultimo}</td>
+                <td class="derecha">
+                    <a class="enlace" href="viaje-nuevo.html?cliente=${cliente.id}">+ Viaje</a>
+                    &nbsp;&nbsp;
+                    <a class="enlace" href="cliente.html?id=${cliente.id}">Editar</a>
+                </td>
+            </tr>`;
+        }
+        document.getElementById("filas").innerHTML = html;
+    }
+
+    document.getElementById("busqueda").addEventListener("input", pintar);
+
+    if (usuario) {
+        cargar();
+    }
+</script>
+</body>
+</html>

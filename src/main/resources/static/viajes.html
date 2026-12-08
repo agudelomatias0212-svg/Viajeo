@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Viajeo · Viajes</title>
+    <link rel="stylesheet" href="css/estilos.css">
+</head>
+<body>
+<header class="barra" id="barra"></header>
+
+<main class="pagina">
+    <div class="encabezado">
+        <div>
+            <h1>Viajes</h1>
+            <p class="sub">Todas las ventas de la agencia</p>
+        </div>
+        <div class="acciones">
+            <a class="boton negro" href="viaje-nuevo.html">+ Nuevo viaje</a>
+        </div>
+    </div>
+
+    <div id="mensaje" class="oculto"></div>
+
+    <div class="filtros">
+        <input type="search" id="busqueda" placeholder="Buscar por cliente o destino...">
+        <select id="filtroEstado">
+            <option value="">Estado: Todos</option>
+            <option value="COTIZADO">Cotizado</option>
+            <option value="CONFIRMADO">Confirmado</option>
+            <option value="CANCELADO">Cancelado</option>
+        </select>
+        <select id="filtroTipo">
+            <option value="">Tipo de venta: Todos</option>
+            <option value="PAQUETE">Paquete</option>
+            <option value="SOLO_TIQUETE">Solo tiquete aéreo</option>
+            <option value="SOLO_HOTEL">Solo hotel</option>
+            <option value="OTRO">Otro servicio</option>
+        </select>
+    </div>
+
+    <table>
+        <thead>
+        <tr>
+            <th>Cliente</th>
+            <th>Destino</th>
+            <th>Tipo de venta</th>
+            <th>Fechas</th>
+            <th>Asesor</th>
+            <th>Estado</th>
+            <th></th>
+        </tr>
+        </thead>
+        <tbody id="filas"></tbody>
+    </table>
+</main>
+
+<script src="js/api.js"></script>
+<script>
+    const usuario = pintarBarra("viajes");
+    let viajes = [];
+    let clientesPorId = {};
+    let usuariosPorId = {};
+    let servicios = [];
+
+    async function cargar() {
+        try {
+            const [listaViajes, clientes, usuarios, listaServicios] = await Promise.all([
+                obtener("/viajes"), obtener("/clientes"), obtener("/usuarios"), obtener("/servicios")
+            ]);
+            viajes = listaViajes.sort((a, b) => b.id - a.id);
+            clientesPorId = porId(clientes);
+            usuariosPorId = porId(usuarios);
+            servicios = listaServicios;
+            pintar();
+        } catch (error) {
+            mostrarMensaje(error.message, true);
+        }
+    }
+
+    // Las fechas del viaje no se guardan: salen de la primera y la última fecha de sus servicios.
+    function fechasDelViaje(idViaje) {
+        const fechas = [];
+        for (const servicio of servicios) {
+            if (servicio.idViaje === idViaje && servicio.fechaInicio) {
+                fechas.push(servicio.fechaInicio);
+                fechas.push(servicio.fechaFin || servicio.fechaInicio);
+            }
+        }
+        if (fechas.length === 0) {
+            return "—";
+        }
+        fechas.sort();
+        const primera = fecha(fechas[0]);
+        const ultima = fecha(fechas[fechas.length - 1]);
+        return primera === ultima ? primera : primera + " – " + ultima;
+    }
+
+    function pintar() {
+        const texto = document.getElementById("busqueda").value.trim().toLowerCase();
+        const estado = document.getElementById("filtroEstado").value;
+        const tipo = document.getElementById("filtroTipo").value;
+
+        const visibles = viajes.filter(viaje => {
+            const cliente = nombreCompleto(clientesPorId[viaje.idCliente]).toLowerCase();
+            const coincide = cliente.includes(texto) || viaje.destino.toLowerCase().includes(texto);
+            return coincide && (estado === "" || viaje.estado === estado) && (tipo === "" || viaje.tipoVenta === tipo);
+        });
+
+        if (visibles.length === 0) {
+            document.getElementById("filas").innerHTML =
+                '<tr><td class="vacio" colspan="7">No hay viajes para mostrar.</td></tr>';
+            return;
+        }
+        let html = "";
+        for (const viaje of visibles) {
+            const asesor = usuariosPorId[viaje.idAsesor];
+            html += `<tr>
+                <td class="fuerte">${esc(nombreCompleto(clientesPorId[viaje.idCliente]))}</td>
+                <td>${esc(viaje.destino)}</td>
+                <td>${esc(nombreTipoVenta(viaje.tipoVenta))}</td>
+                <td>${esc(fechasDelViaje(viaje.id))}</td>
+                <td>${esc(asesor ? asesor.nombres : "—")}</td>
+                <td>${pastillaViaje(viaje.estado)}</td>
+                <td class="derecha"><a class="enlace" href="viaje.html?id=${viaje.id}">Ver detalle</a></td>
+            </tr>`;
+        }
+        document.getElementById("filas").innerHTML = html;
+    }
+
+    document.getElementById("busqueda").addEventListener("input", pintar);
+    document.getElementById("filtroEstado").addEventListener("change", pintar);
+    document.getElementById("filtroTipo").addEventListener("change", pintar);
+
+    if (usuario) {
+        cargar();
+    }
+</script>
+</body>
+</html>
